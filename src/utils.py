@@ -19,7 +19,7 @@ def load_data():
 
 def historiagram_summary(col,csv):
     for column in col:
-        plt.figure(figsize=(10, 6))
+        plt.figure(figsize=(1, 1))
         plt.hist(csv[column].dropna(), bins=30, edgecolor='k', alpha=0.7)
         plt.title(f'Histogram of {column}')
         plt.xlabel(column)
@@ -96,7 +96,7 @@ def plot_summary(df, name="Dataset", columns=None):
     missing = df.isnull().sum()
     missing = missing[missing > 0].sort_values(ascending=False)
     if not missing.empty:
-        plt.figure(figsize=(10, 5))
+        plt.figure(figsize=(1, 1))
         sns.barplot(x=missing.index, y=missing.values, palette="viridis")
         plt.xticks(rotation=45, ha='right')
         plt.title(f"Missing Values per Column - {name}")
@@ -108,7 +108,7 @@ def plot_summary(df, name="Dataset", columns=None):
     numeric_cols = df.select_dtypes(include=["int64", "float64"]).columns.tolist()
     if numeric_cols:
         for col in numeric_cols:
-            plt.figure(figsize=(6, 4))
+            plt.figure(figsize=(1, 1))
             sns.boxplot(x=df[col], color="skyblue")
             plt.title(f"Outliers in {col} - {name}")
             plt.tight_layout()
@@ -117,7 +117,7 @@ def plot_summary(df, name="Dataset", columns=None):
     # 3. Categorical distributions
     categorical_cols = df.select_dtypes(include=["object", "category"]).columns.tolist()
     for col in categorical_cols:
-        plt.figure(figsize=(10, 4))
+        plt.figure(figsize=(1, 1))
         sns.countplot(y=df[col], order=df[col].value_counts().index, palette="coolwarm")
         plt.title(f"Distribution of {col} - {name}")
         plt.tight_layout()

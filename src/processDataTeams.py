@@ -1,0 +1,109 @@
+import pandas as pd
+
+import pandas as pd
+import numpy as np
+
+
+
+def feature_engineering_teams(df: pd.DataFrame) -> pd.DataFrame:
+
+    df['point_diff'] = df['o_pts'] - df['d_pts']
+
+    # Shooting percentages
+    df['fg_pct'] = np.where(df['o_fga'] > 0, df['o_fgm'] / df['o_fga'], 0)
+    df['ft_pct'] = np.where(df['o_fta'] > 0, df['o_ftm'] / df['o_fta'], 0)
+    df['three_pct'] = np.where(df['o_3pa'] > 0, df['o_3pm'] / df['o_3pa'], 0)
+    df['opp_fg_pct'] = np.where(df['d_fga'] > 0, df['d_fgm'] / df['d_fga'], 0)
+    df['opp_ft_pct'] = np.where(df['d_fta'] > 0, df['d_ftm'] / df['d_fta'], 0)
+    df['opp_three_pct'] = np.where(df['d_3pa'] > 0, df['d_3pm'] / df['d_3pa'], 0)
+
+    # Ratings
+    df['off_rating'] = (df['o_pts'] / df['GP']) * 100
+    df['def_rating'] = (df['d_pts'] / df['GP']) * 100
+    df['net_rating'] = df['off_rating'] - df['def_rating']
+
+    # Ratios
+    df['assist_to_to'] = np.where(df['o_to'] > 0, df['o_asts'] / df['o_to'], 0)
+    df['turnover_pct'] = np.where(
+        (df['o_fga'] + 0.44 * df['o_fta'] + df['o_to']) > 0,
+        df['o_to'] / (df['o_fga'] + 0.44 * df['o_fta'] + df['o_to']),
+        0
+    )
+
+    # Rebounds
+    df['reb_margin'] = df['o_reb'] - df['d_reb']
+    df['off_reb_pct'] = np.where(
+        (df['o_oreb'] + df['d_dreb']) > 0,
+        df['o_oreb'] / (df['o_oreb'] + df['d_dreb']),
+        0
+    )
+    df['def_reb_pct'] = np.where(
+        (df['o_dreb'] + df['d_oreb']) > 0,
+        df['o_dreb'] / (df['o_dreb'] + df['d_oreb']),
+        0
+    )
+
+    # Advanced shooting
+    df['true_shooting_pct'] = np.where(
+        (df['o_fga'] + 0.44 * df['o_fta']) > 0,
+        df['o_pts'] / (2 * (df['o_fga'] + 0.44 * df['o_fta'])),
+        0
+    )
+    df['effective_fg_pct'] = np.where(df['o_fga'] > 0, (df['o_fgm'] + 0.5 * df['o_3pm']) / df['o_fga'], 0)
+
+    # Fouls and per-game stats
+    df['pf_per_game'] = df['o_pf'] / df['GP']
+    df['opp_pf_per_game'] = df['d_pf'] / df['GP']
+
+    # Basic per-game stats
+    df['pts_per_game'] = df['o_pts'] / df['GP']
+    df['reb_per_game'] = df['o_reb'] / df['GP']
+    df['ast_per_game'] = df['o_asts'] / df['GP']
+    df['blk_per_game'] = df['o_blk'] / df['GP']
+    df['stl_per_game'] = df['o_stl'] / df['GP']
+
+    # Win rates
+    df['win_pct'] = np.where(df['GP'] > 0, df['won'] / df['GP'], 0)
+    df['home_win_pct'] = np.where((df['homeW'] + df['homeL']) > 0, df['homeW'] / (df['homeW'] + df['homeL']), 0)
+    df['away_win_pct'] = np.where((df['awayW'] + df['awayL']) > 0, df['awayW'] / (df['awayW'] + df['awayL']), 0)
+    df['conf_win_pct'] = np.where((df['confW'] + df['confL']) > 0, df['confW'] / (df['confW'] + df['confL']), 0)
+
+    # --- Remove redundant raw attributes ---
+    redundant_cols = [
+        # Offensive
+        'o_fgm', 'o_fga', 'o_ftm', 'o_fta', 'o_3pm', 'o_3pa',
+        'o_oreb', 'o_dreb', 'o_reb', 'o_asts', 'o_pf', 'o_stl', 'o_to', 'o_blk', 'o_pts',
+        # Defensive
+        'd_fgm', 'd_fga', 'd_ftm', 'd_fta', 'd_3pm', 'd_3pa',
+        'd_oreb', 'd_dreb', 'd_reb', 'd_asts', 'd_pf', 'd_stl', 'd_to', 'd_blk', 'd_pts'
+    ]
+    df = df.drop(columns=[col for col in redundant_cols if col in df.columns])
+
+    return df
+
+
+    
+
+def setupTeams(csv_teams,csv_teamsPost):
+
+    # data cleaning
+    csv_teams = csv_teams.drop(columns=['lgID','divID','seeded','tmTRB','tmDRB','tmORB','opptmORB','opptmDRB','opptmTRB','attend','arena','name','franchID'])
+    new_csv_teams =feature_engineering_teams(csv_teams)
+    csv_teamsPost = csv_teamsPost.drop(columns=['lgID'])
+    csv_merge = pd.merge(new_csv_teams,csv_teamsPost, on=['tmID','year'], how='left')
+    csv_merge['W'] = csv_merge['W'].fillna(0)
+    csv_merge['L'] = csv_merge['L'].fillna(0)
+
+    attributes_accumulative = ['W','L','won','lost'] # value that be accumalated over the years
+    
+
+
+    #TODO net rating estao na shit
+    # rating estao todos na shit
+
+    csv_merge.to_csv("output_teams.csv", index=False)
+
+
+csv_teams = pd.read_csv("./dataset/teams.csv")
+csv_teamspost = pd.read_csv("./dataset/teams_post.csv")
+setupTeams(csv_teams,csv_teamspost)
