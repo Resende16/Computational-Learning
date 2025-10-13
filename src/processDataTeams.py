@@ -7,6 +7,15 @@ import numpy as np
 
 def feature_engineering_teams(df: pd.DataFrame) -> pd.DataFrame:
 
+    # value get from basket statistics formulas        
+    df['possessions'] = 0.5 * (
+    (df['o_fga'] + 0.4 * df['o_fta'] - 1.07 * (df['o_oreb'] / (df['o_oreb'] + df['d_dreb'])) * (df['o_fga'] - df['o_fgm']) + df['o_to'])
+  + (df['d_fga'] + 0.4 * df['d_fta'] - 1.07 * (df['d_oreb'] / (df['d_oreb'] + df['o_dreb'])) * (df['d_fga'] - df['d_fgm']) + df['d_to']))
+    
+    df['off_rating'] = (df['o_pts'] / df['possessions']) * 100
+    df['def_rating'] = (df['d_pts'] / df['possessions']) * 100
+    df['net_rating'] = df['off_rating'] - df['def_rating']
+
     df['point_diff'] = df['o_pts'] - df['d_pts']
 
     # Shooting percentages
@@ -18,10 +27,7 @@ def feature_engineering_teams(df: pd.DataFrame) -> pd.DataFrame:
     df['opp_three_pct'] = np.where(df['d_3pa'] > 0, df['d_3pm'] / df['d_3pa'], 0)
 
     # Ratings
-    df['off_rating'] = (df['o_pts'] / df['GP']) * 100
-    df['def_rating'] = (df['d_pts'] / df['GP']) * 100
-    df['net_rating'] = df['off_rating'] - df['def_rating']
-
+   
     # Ratios
     df['assist_to_to'] = np.where(df['o_to'] > 0, df['o_asts'] / df['o_to'], 0)
     df['turnover_pct'] = np.where(
@@ -95,15 +101,19 @@ def setupTeams(csv_teams,csv_teamsPost):
     csv_merge['L'] = csv_merge['L'].fillna(0)
 
     attributes_accumulative = ['W','L','won','lost'] # value that be accumalated over the years
-    
+    attributes_mean = [
+    'off_rating', 'def_rating', 'net_rating', 'point_diff',
+    'fg_pct', 'ft_pct', 'three_pct', 'true_shooting_pct', 'effective_fg_pct',
+    'assist_to_to', 'turnover_pct',
+    'reb_margin', 'off_reb_pct', 'def_reb_pct', 'possessions',
+    'pts_per_game', 'reb_per_game', 'ast_per_game', 'blk_per_game', 'stl_per_game',
+    'win_pct', 'home_win_pct', 'away_win_pct', 'conf_win_pct'
+    ] # value that be the mean over the years
 
+  
 
-    #TODO net rating estao na shit
-    # rating estao todos na shit
 
     csv_merge.to_csv("output_teams.csv", index=False)
-
-
 csv_teams = pd.read_csv("./dataset/teams.csv")
 csv_teamspost = pd.read_csv("./dataset/teams_post.csv")
 setupTeams(csv_teams,csv_teamspost)
