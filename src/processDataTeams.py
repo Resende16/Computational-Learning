@@ -91,17 +91,32 @@ def encode_confID(df: pd.DataFrame) -> pd.DataFrame:
     df['confID'] = df['confID'].replace({'EA': 0, 'WE': 1})
     return df
 
-def encode_playoff(df: pd.DataFrame) -> pd.DataFrame:
-    df['playoff'] = df['playoff'].replace({'N': 0, 'Y': 1})
+def progress(row):
+        if pd.isna(row['firstRound']):
+            return 0  # Did not make playoffs
+        elif row['firstRound'] == 'L' or pd.isna(row['semis'] ):
+            return 1  # Eliminated in first round
+        elif row['semis'] == 'L' or pd.isna(row['finals']):
+            return 2  # Eliminated in semifinals
+        elif row['finals']=='L'  :
+            return 3  # No finals info → eliminated in semis
+        else:
+            return 4 # Reached finals or won championship
+    
+
+
+def encode_playoff_progress(df: pd.DataFrame) -> pd.DataFrame:
+    for col in ['firstRound', 'semis', 'finals']:
+        if col not in df.columns:
+            df[col] = pd.NA
+    
+   
+    df['playoff_progress'] = df.apply(progress, axis=1)
+    df = df.drop(columns=['firstRound', 'semis', 'finals'])
     return df
 
-def encode_playoff_stages(df: pd.DataFrame) -> pd.DataFrame:
-    for col in ['firstRound', 'semis', 'finals']:
-        if col in df.columns:
-            df[col] = df[col].replace({'L': 0, 'W': 1})
-            df[col] = df[col].fillna('null')
-    return df
-    
+
+
 
 def setupTeams(csv_teams,csv_teamsPost):
 
@@ -109,8 +124,7 @@ def setupTeams(csv_teams,csv_teamsPost):
     csv_teams = csv_teams.drop(columns=['lgID','divID','seeded','tmTRB','tmDRB','tmORB','opptmORB','opptmDRB','opptmTRB','attend','arena','name','franchID'])
 
     csv_teams = encode_confID(csv_teams)
-    csv_teams = encode_playoff(csv_teams)
-    csv_teams = encode_playoff_stages(csv_teams)
+    csv_teams = encode_playoff_progress(csv_teams)
 
     new_csv_teams =feature_engineering_teams(csv_teams)
 
