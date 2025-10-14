@@ -87,14 +87,33 @@ def feature_engineering_teams(df: pd.DataFrame) -> pd.DataFrame:
 
     return df
 
+def encode_confID(df: pd.DataFrame) -> pd.DataFrame:
+    df['confID'] = df['confID'].replace({'EA': 0, 'WE': 1})
+    return df
 
+def encode_playoff(df: pd.DataFrame) -> pd.DataFrame:
+    df['playoff'] = df['playoff'].replace({'N': 0, 'Y': 1})
+    return df
+
+def encode_playoff_stages(df: pd.DataFrame) -> pd.DataFrame:
+    for col in ['firstRound', 'semis', 'finals']:
+        if col in df.columns:
+            df[col] = df[col].replace({'L': 0, 'W': 1})
+            df[col] = df[col].fillna('null')
+    return df
     
 
 def setupTeams(csv_teams,csv_teamsPost):
 
     # data cleaning
     csv_teams = csv_teams.drop(columns=['lgID','divID','seeded','tmTRB','tmDRB','tmORB','opptmORB','opptmDRB','opptmTRB','attend','arena','name','franchID'])
+
+    csv_teams = encode_confID(csv_teams)
+    csv_teams = encode_playoff(csv_teams)
+    csv_teams = encode_playoff_stages(csv_teams)
+
     new_csv_teams =feature_engineering_teams(csv_teams)
+
     csv_teamsPost = csv_teamsPost.drop(columns=['lgID'])
     csv_merge = pd.merge(new_csv_teams,csv_teamsPost, on=['tmID','year'], how='left')
     csv_merge['W'] = csv_merge['W'].fillna(0)
@@ -117,3 +136,6 @@ def setupTeams(csv_teams,csv_teamsPost):
 csv_teams = pd.read_csv("./dataset/teams.csv")
 csv_teamspost = pd.read_csv("./dataset/teams_post.csv")
 setupTeams(csv_teams,csv_teamspost)
+
+
+

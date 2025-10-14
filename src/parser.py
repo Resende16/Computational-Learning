@@ -38,3 +38,5 @@ if __name__ == "__main__":
     print("\nSéries de playoffs:", parse_series_post())
     print("\nResumo teams_post:", parse_teams_post())
     print("\nResumo teams:", parse_teams())
+
+
