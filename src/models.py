@@ -82,8 +82,6 @@ def runForAllyears():
         results_conf1 = train_predict_rank(year, df, 1)
 
         results = pd.concat([results_conf0, results_conf1])
-        results.to_csv(f'predictions_{year}.csv', index=False)
-
         pairs = store_outputs(results)
         all_pairs.extend(pairs)
 

@@ -116,6 +116,12 @@ def encode_playoff_progress(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def getPreviusPlayof(teams):
+    teams['playoff_progress_past']=teams.groupby('tmID')['playoff_progress'].shift(1)
+    return teams
+
+
+
 
 
 def setupTeams(csv_teams,csv_teamsPost):
@@ -125,7 +131,15 @@ def setupTeams(csv_teams,csv_teamsPost):
 
     csv_teams = encode_confID(csv_teams)
     csv_teams = encode_playoff_progress(csv_teams)
+    csv_teams =csv_teams.sort_values(by=["tmID", "year"])
+    csv_teams=getPreviusPlayof(csv_teams)
+    # the values that are null are the teams that didnt play in the last season 
+    csv_teams['playoff_progress_past'] = csv_teams['playoff_progress_past'].fillna(-1)
 
+
+
+
+    new_csv_teams=csv_teams
     new_csv_teams =feature_engineering_teams(csv_teams)
 
     csv_teamsPost = csv_teamsPost.drop(columns=['lgID'])
