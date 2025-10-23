@@ -19,7 +19,6 @@ def feature_engineering_players(df: pd.DataFrame) -> pd.DataFrame:
     df['efficiency'] = (
         df['points'] + df['rebounds'] + df['assists'] + df['steals'] + df['blocks']
         - (df['fgAttempted'] - df['fgMade'])
-        - (df['ftAttempted'] - df['ftMade'])
         - df['turnovers']
     )
 
@@ -37,7 +36,7 @@ def setupPlayers(csv_players, csv_playersTeams, csv_awardsPlayers):
     df_merge = feature_engineering_players(df_merge)
 
     keep_cols = [
-        'playerID', 'bioID', 'pos', 'firstseason', 'lastseason', 'height', 'weight', 'college',
+        'playerID', 'pos', 'firstseason', 'lastseason', 'height', 'weight', 'college',
         'birthDate', 'deathDate', 'tmID', 'year', 'GP', 'GS', 'minutes',
         'points_per_game', 'rebounds_per_game', 'assists_per_game', 'steals_per_game', 'blocks_per_game',
         'turnovers_per_game', 'pf_per_game', 'fg_pct', 'ft_pct', 'three_pct',
