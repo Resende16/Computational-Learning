@@ -120,11 +120,36 @@ def getPreviusPlayof(teams):
     teams['playoff_progress_past']=teams.groupby('tmID')['playoff_progress'].shift(1)
     return teams
 
+def num_prizes_by_team(teams, team_player):
+   
+    teams.sort_values(by=["tmID", "year"], inplace=True)
+    
+    playerTeams = team_player.merge(teams, on=['tmID','year'], how='left')
+    
+    team_prizes = (
+        playerTeams.groupby(['tmID', 'year'])['num_award_last']
+        .sum()
+        .reset_index()
+        .rename(columns={'num_award_last': 'team_num_awards_last'})
+    )
+    
+    teams = teams.merge(team_prizes, on=["tmID", "year"], how="left")
+    
+    teams['team_num_awards_last'] = teams['team_num_awards_last'].fillna(0)
+    
+    return teams
+
+def getPlayerStatsByTeam(teams, team_player):
+    sum_columns = ['GP', 'GS', 'minutes', 'points', 'oRebounds', 'dRebounds', 'rebounds', 'assists', 'steals', 'blocks', 'turnovers', 'PF', 'fgAttempted', 'fgMade', 'ftAttempted', 'ftMade', 'threeAttempted', 'threeMade', 'dq']
+    sum_past_columns = [f'prev_{col}' for col in sum_columns]
+    summed_past_columns = team_player.groupby(['tmID', 'year'])[sum_past_columns].sum().reset_index()
+    summed_past_columns.columns = ['tmID', 'year'] + ['sum_' + col for col in sum_past_columns]
+    teams = pd.merge(teams, summed_past_columns, how='left', on=['tmID', 'year'])
+    return teams
 
 
 
-
-def setupTeams(csv_teams,csv_teamsPost):
+def setupTeams(csv_teams,csv_teamsPost,csv_player_teams):
 
     # data cleaning
     csv_teams = csv_teams.drop(columns=['lgID','divID','seeded','tmTRB','tmDRB','tmORB','opptmORB','opptmDRB','opptmTRB','attend','arena','name','franchID'])
@@ -133,17 +158,18 @@ def setupTeams(csv_teams,csv_teamsPost):
     csv_teams = encode_playoff_progress(csv_teams)
     csv_teams =csv_teams.sort_values(by=["tmID", "year"])
     csv_teams=getPreviusPlayof(csv_teams)
+    
     # the values that are null are the teams that didnt play in the last season 
     csv_teams['playoff_progress_past'] = csv_teams['playoff_progress_past'].fillna(-1)
+    csv_teams=num_prizes_by_team(csv_teams,csv_player_teams)
 
+    csv_teams=getPlayerStatsByTeam(csv_teams,csv_player_teams)
 
-
-
-    new_csv_teams=csv_teams
-    new_csv_teams =feature_engineering_teams(csv_teams)
+    #new_csv_teams=csv_teams
+   #new_csv_teams =feature_engineering_teams(csv_teams)
 
     csv_teamsPost = csv_teamsPost.drop(columns=['lgID'])
-    csv_merge = pd.merge(new_csv_teams,csv_teamsPost, on=['tmID','year'], how='left')
+    csv_merge = pd.merge(csv_teams,csv_teamsPost, on=['tmID','year'], how='left')
     csv_merge['W'] = csv_merge['W'].fillna(0)
     csv_merge['L'] = csv_merge['L'].fillna(0)
 
@@ -160,10 +186,12 @@ def setupTeams(csv_teams,csv_teamsPost):
   
 
 
-    csv_merge.to_csv("output_teams.csv", index=False)
+    csv_merge.to_csv("processDataSet/output_teams.csv", index=False)
 csv_teams = pd.read_csv("./dataset/teams.csv")
+csv_player_teams = pd.read_csv("./processDataSet/output_player_teams.csv")
 csv_teamspost = pd.read_csv("./dataset/teams_post.csv")
-setupTeams(csv_teams,csv_teamspost)
+print(csv_teamspost)
+setupTeams(csv_teams,csv_teamspost,csv_player_teams)
 
 
 
