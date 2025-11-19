@@ -1,4 +1,6 @@
 import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
 from sklearn.preprocessing import StandardScaler
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
@@ -22,7 +24,13 @@ def train_predict_rank(year,df, conf_id):
 
     df_train = df_conf[df_conf['year'] < year]
     df_test = df_conf[df_conf['year'] == year]
+    print(df_test.columns)
 
+    teams_cols = ["year", "teamID", "franchID", "lgID", "confID", "name", "arena"]
+    df_test = df_test[teams_cols]
+    print(df_test.columns)
+
+  
     numerical_features = df_conf.select_dtypes(include=['int64', 'float64']).columns.tolist()
     drop_cols = ['year', 'tmID', 'confID', 'rank', 'playoff', 'W', 'L']
     features = [f for f in numerical_features if f not in drop_cols]
@@ -43,11 +51,7 @@ def train_predict_rank(year,df, conf_id):
     df_test['predicted_score'] = y_pred
     df_test['predicted_rank'] = df_test['predicted_score'].rank(method='first', ascending=True).astype(int)
     df_test = df_test.sort_values('predicted_rank')
-
-
-
-
-    print(df_test[['tmID', 'rank', 'predicted_rank']])
+    print(df_test[['tmID', 'rank', 'predicted_rank']]) 
 
     return df_test
 
@@ -72,10 +76,13 @@ def store_outputs(results):
 
 
 def runForAllyears():
-    df = pd.read_csv('./output_teams.csv')
+    df = pd.read_csv('./processDataSet/output_teams.csv')
+    dfRaw=pd.read_csv('./dataset/teams.csv')
+
     all_pairs = []
 
     for year in range(2, 11):
+        
         print(f"\nYear: {year}")
 
         results_conf0 = train_predict_rank(year, df, 0)
@@ -93,6 +100,30 @@ def runForAllyears():
 
     return all_pairs
 
-if __name__ == "__main__":
+
+def show_correlation_matrix(df, target_col='rank', output_path='correlation_results.txt'):
+    numeric_df = df.select_dtypes(include=['float64', 'int64'])
     
+    corr = numeric_df.corr()
+
+    corr_target = corr[target_col].sort_values(ascending=False)
+
+    print("\n Correlação com a variável alvo:")
+    print(corr_target)
+
+    with open(output_path, 'w') as f:
+        f.write(" Correlação com a variável alvo:\n")
+        f.write(corr_target.to_string())  
+        f.write("\n\n--- Full Correlation Matrix ---\n")
+        f.write(corr.to_string())
+
+    print(f"\n Correlation results saved to '{output_path}'")
+
+    plt.figure(figsize=(10, 8))
+    sns.heatmap(corr, cmap='coolwarm', annot=False)
+    plt.title("Matriz de Correlação")
+    plt.show()
+if __name__ == "__main__":
+    #df = pd.read_csv('./processDataSet/output_teams.csv')
+    #show_correlation_matrix(df, target_col='rank')
     runForAllyears()

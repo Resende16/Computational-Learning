@@ -142,11 +142,43 @@ def parse_csv_with_plot(path,columns=None):
     plot_summary(df, columns)
     return summary
 
+def get_currMatrixTeams(teams):
+    df = teams[['year','playoff', 'rank', 'o_fgm', 'o_fga', 'o_ftm', 'o_fta', 'o_3pm', 'o_3pa', 'o_oreb', 'o_dreb', 'o_reb', 'o_asts', 'o_pf', 'o_stl', 'o_to', 'o_blk', 'o_pts', 'd_fgm', 'd_fga', 'd_ftm', 'd_fta', 'd_3pm', 'd_3pa', 'd_oreb', 'd_dreb', 'd_reb', 'd_asts', 'd_pf', 'd_stl', 'd_to', 'd_blk', 'd_pts', 'tmORB', 'tmDRB', 'tmTRB', 'opptmORB', 'opptmDRB', 'opptmTRB', 'won', 'lost', 'GP', 'homeW', 'homeL', 'awayW', 'awayL', 'confW', 'confL', 'min', 'attend']]
+    df.loc[:, 'playoff'] = df['playoff'].replace({'N': 0, 'Y': 1})
+
+    # Calculate correlation matrix
+    correlation_matrix = df.corr()
+    # Display correlation matrix
+
+    plt.figure(figsize=(35, 10))
+    sns.heatmap(correlation_matrix, annot=True, cmap='coolwarm', fmt=".2f", linewidths=.3)
+    plt.show()
 
 
-"""  for path in datasets:
-        print(f"\nSummary for {path}:")
-        summary = parse_csv(path)
-        print(summary)
-"""
 
+
+
+def plot_target_corr(df, target, top_n=15, method='pearson', figsize=(10, 8)):
+    
+    num_df = df.select_dtypes(include='number')
+    
+    if target not in num_df.columns:
+        raise ValueError(f"A coluna '{target}' não é numérica ou não existe no DataFrame.")
+
+    corr_matrix = num_df.corr(method=method)
+
+    corr_target = corr_matrix[target].drop(target).sort_values(key=abs, ascending=False)
+
+    top_corr = corr_target.head(top_n)
+
+    plt.figure(figsize=figsize)
+    sns.heatmap(top_corr.to_frame(), annot=True, cmap='coolwarm', fmt=".2f", linewidths=.3)
+    plt.title(f"Top {top_n} correlações com '{target}' ({method.capitalize()})")
+    plt.show()
+
+    return top_corr
+
+""" teams=pd.read_csv("./processDataSet/output_teams.csv")
+top_corr_rank = plot_target_corr(teams, target='rank', top_n=15)
+
+print(top_corr_rank) """

@@ -1,6 +1,5 @@
 import pandas as pd
 
-import pandas as pd
 import numpy as np
 
 
@@ -138,7 +137,7 @@ def num_prizes_by_team(teams, team_player):
     teams['team_num_awards_last'] = teams['team_num_awards_last'].fillna(0)
     
     return teams
-
+# nota players negativos acabam por afetar negativamente uma equipoa
 def getPlayerStatsByTeam(teams, team_player):
     sum_columns = ['GP', 'GS', 'minutes', 'points', 'oRebounds', 'dRebounds', 'rebounds', 'assists', 'steals', 'blocks', 'turnovers', 'PF', 'fgAttempted', 'fgMade', 'ftAttempted', 'ftMade', 'threeAttempted', 'threeMade', 'dq']
     sum_past_columns = [f'prev_{col}' for col in sum_columns]
@@ -165,8 +164,8 @@ def setupTeams(csv_teams,csv_teamsPost,csv_player_teams):
 
     csv_teams=getPlayerStatsByTeam(csv_teams,csv_player_teams)
 
-    #new_csv_teams=csv_teams
-   #new_csv_teams =feature_engineering_teams(csv_teams)
+    
+    csv_teams =feature_engineering_teams(csv_teams)
 
     csv_teamsPost = csv_teamsPost.drop(columns=['lgID'])
     csv_merge = pd.merge(csv_teams,csv_teamsPost, on=['tmID','year'], how='left')
