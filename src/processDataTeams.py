@@ -148,6 +148,7 @@ def getPlayerStatsByTeam(teams, team_player):
 
 
 
+
 def setupTeams(csv_teams,csv_teamsPost,csv_player_teams):
 
     # data cleaning
@@ -181,6 +182,8 @@ def setupTeams(csv_teams,csv_teamsPost,csv_player_teams):
     'pts_per_game', 'reb_per_game', 'ast_per_game', 'blk_per_game', 'stl_per_game',
     'win_pct', 'home_win_pct', 'away_win_pct', 'conf_win_pct'
     ] # value that be the mean over the years
+
+
 
   
 

@@ -33,9 +33,6 @@ def getCoachAwards(coaches, csv_award):
     return coaches
 
 
-
-
-
 # CALCULA  QUANTAS DERROTAS E WIN O COACH TEM ANTES DO YEAR X
 def get_past_coach_stats(coaches):
 

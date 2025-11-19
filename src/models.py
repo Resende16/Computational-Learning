@@ -5,11 +5,13 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
+
+
 def prepare_train_test(train_df, test_df, features, target_col):
     X_train = train_df[features]
     y_train = train_df[target_col]
 
-    X_test = test_df[features]
+    X_test = test_df.drop("rank",axis=1)
     y_test = test_df[target_col]
 
     scaler = StandardScaler()
@@ -18,24 +20,18 @@ def prepare_train_test(train_df, test_df, features, target_col):
 
     return X_train_scaled, X_test_scaled, y_train, y_test
 
-def train_predict_rank(year,df, conf_id):
+def train_predict_rank(year,df, conf_id ,testData):
     
     df_conf = df[df['confID'] == conf_id]
 
     df_train = df_conf[df_conf['year'] < year]
-    df_test = df_conf[df_conf['year'] == year]
-    print(df_test.columns)
 
-    teams_cols = ["year", "teamID", "franchID", "lgID", "confID", "name", "arena"]
-    df_test = df_test[teams_cols]
-    print(df_test.columns)
 
-  
     numerical_features = df_conf.select_dtypes(include=['int64', 'float64']).columns.tolist()
     drop_cols = ['year', 'tmID', 'confID', 'rank', 'playoff', 'W', 'L']
     features = [f for f in numerical_features if f not in drop_cols]
 
-    X_train, X_test, y_train, y_test = prepare_train_test(df_train, df_test, features, 'rank')
+    X_train, X_test, y_train, y_test = prepare_train_test(df_train, testData, features, 'rank')
 
     model = RandomForestRegressor(n_estimators=300, random_state=42)
     model.fit(X_train, y_train)
@@ -72,7 +68,6 @@ def store_outputs(results):
 
     return output
 
-        
 
 
 def runForAllyears():
@@ -84,9 +79,11 @@ def runForAllyears():
     for year in range(2, 11):
         
         print(f"\nYear: {year}")
+        testData = dfRaw[dfRaw['year'] == year]
+        testData = testData[['year', 'tmID', 'franchID', 'lgID', 'confID', 'name', 'arena', 'rank']].reset_index(drop=True)
 
-        results_conf0 = train_predict_rank(year, df, 0)
-        results_conf1 = train_predict_rank(year, df, 1)
+        results_conf0 = train_predict_rank(year, df, 0,testData)
+        results_conf1 = train_predict_rank(year, df, 1,testData)
 
         results = pd.concat([results_conf0, results_conf1])
         pairs = store_outputs(results)
@@ -123,7 +120,13 @@ def show_correlation_matrix(df, target_col='rank', output_path='correlation_resu
     sns.heatmap(corr, cmap='coolwarm', annot=False)
     plt.title("Matriz de Correlação")
     plt.show()
+
+
+
+
 if __name__ == "__main__":
     #df = pd.read_csv('./processDataSet/output_teams.csv')
     #show_correlation_matrix(df, target_col='rank')
     runForAllyears()
+
+
