@@ -77,11 +77,13 @@ def get_past_coach_stats(coaches):
     }
     coaches.rename(columns=rename_map, inplace=True)
     return coaches
-
+def cleanCoach(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.drop(columns=['lgID'], axis=1)
+    return df
 
 
 def setUpCoach(pd_coach,pd_award):
-    pd_coach = pd_coach.drop(columns=['lgID'], axis=1)
+    pd_coach = cleanCoach(pd_coach)
     pd_coach=getCoachAwards(pd_coach,pd_award)
     pd_coach=get_past_coach_stats(pd_coach)
     pd_coach.to_csv("processDataSet/output_coaches.csv", index=False)

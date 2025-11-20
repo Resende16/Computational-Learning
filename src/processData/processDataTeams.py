@@ -146,16 +146,22 @@ def getPlayerStatsByTeam(teams, team_player):
     teams = pd.merge(teams, summed_past_columns, how='left', on=['tmID', 'year'])
     return teams
 
+def cleanTeams(csv_teams):
+    csv_teams = csv_teams.drop(columns=['lgID','divID','seeded','tmTRB','tmDRB','tmORB','opptmORB','opptmDRB','opptmTRB','attend','arena','name','franchID'])
+    csv_teams = encode_confID(csv_teams)
+    csv_teams = encode_playoff_progress(csv_teams)
+    return csv_teams
+
+
+
 
 
 
 def setupTeams(csv_teams,csv_teamsPost,csv_player_teams):
 
     # data cleaning
-    csv_teams = csv_teams.drop(columns=['lgID','divID','seeded','tmTRB','tmDRB','tmORB','opptmORB','opptmDRB','opptmTRB','attend','arena','name','franchID'])
+    csv_teams = cleanTeams(csv_teams)
 
-    csv_teams = encode_confID(csv_teams)
-    csv_teams = encode_playoff_progress(csv_teams)
     csv_teams =csv_teams.sort_values(by=["tmID", "year"])
     csv_teams=getPreviusPlayof(csv_teams)
     
