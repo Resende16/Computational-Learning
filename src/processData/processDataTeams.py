@@ -195,11 +195,12 @@ def setupTeams(csv_teams,csv_teamsPost,csv_player_teams):
 
 
     csv_merge.to_csv("processDataSet/output_teams.csv", index=False)
-csv_teams = pd.read_csv("./dataset/teams.csv")
-csv_player_teams = pd.read_csv("./processDataSet/output_player_teams.csv")
-csv_teamspost = pd.read_csv("./dataset/teams_post.csv")
-print(csv_teamspost)
-setupTeams(csv_teams,csv_teamspost,csv_player_teams)
+if __name__ == "__main__":
+    csv_teams = pd.read_csv("./dataset/teams.csv")
+    csv_player_teams = pd.read_csv("./processDataSet/output_player_teams.csv")
+    csv_teamspost = pd.read_csv("./dataset/teams_post.csv")
+    print(csv_teamspost)
+    setupTeams(csv_teams,csv_teamspost,csv_player_teams)
 
 
 

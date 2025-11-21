@@ -1,9 +1,61 @@
 import pandas as pd
 import numpy as np
 
+from data import HistoricalData, PreseasonData
+
 
 # Function to get past player statistics are zero if the player did not play in the previous season
-def get_past_player_stats(players_teams):
+def get_past_player_stats_test(preseasonData: PreseasonData, historicalData: HistoricalData):
+
+
+    previous_columns = [
+        'GP', 'GS', 'minutes', 'points', 'oRebounds', 'dRebounds', 'rebounds',
+        'assists', 'steals', 'blocks', 'turnovers', 'PF', 'fgAttempted', 'fgMade',
+        'ftAttempted', 'ftMade', 'threeAttempted', 'threeMade', 'dq'
+    ]
+
+    year = preseasonData.playerTeams['year'].iloc[0]
+
+    players_preseason = preseasonData.playerTeams.copy()  # tem ['playerID', 'year', 'tmID', 'lgID', 'stint']
+
+    past_stats = historicalData.players_teams[historicalData.players_teams['year'] < year].copy()
+
+    last_season_per_player = past_stats.groupby('playerID')['year'].max().reset_index()
+    last_season_stats = past_stats.merge(last_season_per_player, on=['playerID', 'year'], how='right')
+    last_year_sum = last_season_stats.groupby('playerID')[previous_columns].sum().reset_index()
+    last_year_sum[previous_columns] = last_year_sum[previous_columns].fillna(0)
+    last_year_sum = last_year_sum.rename(columns={col: f'prev_{col}' for col in previous_columns})
+
+    last_year_sum['year'] = year
+    players_stats_augmented = players_preseason.merge(last_year_sum, on=['playerID', 'year'], how='left')
+    players_stats_augmented = players_stats_augmented.fillna(0)
+
+    preseasonData_augmented = PreseasonData(
+        coaches=preseasonData.coaches,
+        players=players_stats_augmented,
+        teams=preseasonData.teams
+    )
+
+    return preseasonData_augmented
+
+
+
+
+def get_past_player_stats(players_teams,playersDf):
+    
+    tmID_orig = players_teams[['playerID', 'year', 'tmID']]
+   
+    players_teams = players_teams.drop(columns=[
+                'lgID', 'PostGP','PostGS','PostMinutes','PostPoints','PostoRebounds',
+                'PostdRebounds','PostRebounds','PostAssists','PostSteals','PostBlocks',
+                'PostTurnovers','PostPF','PostfgAttempted','PostfgMade','PostftAttempted',
+                'PostftMade','PostthreeAttempted','PostthreeMade','PostDQ'
+    ], axis=1)
+
+    players_teams.sort_values(by=["playerID", "year", "stint"], inplace=True)
+
+    playersDf = playersDf.rename(columns={'bioID': 'playerID'})
+
 
     previous_columns = [
         'GP', 'GS', 'minutes', 'points', 'oRebounds', 'dRebounds', 'rebounds', 
@@ -40,7 +92,13 @@ def get_past_player_stats(players_teams):
 
         result_set = pd.concat([result_set, year_stats], ignore_index=True)
 
-    return result_set
+    dataset = players_teams.merge(playersDf, on='playerID', how='left')
+    playersTeamsDf = dataset.merge(result_set, on=['playerID','year'], how='left')
+    
+
+
+
+    return playersTeamsDf
 
 def getAge(row):
     birth_date = row['birthDate']
@@ -83,43 +141,4 @@ def getNumAwardsPlayer(dataset, awardData):
 def getNumAwardsCoach(coachDataset,teamDataset, ):
     pass
 
-def setupPlayerTeams(players_teams, players, awards):
-   
-    tmID_orig = players_teams[['playerID', 'year', 'tmID']]
 
-    players_teams = players_teams.drop(columns=[
-        'lgID', 'PostGP','PostGS','PostMinutes','PostPoints','PostoRebounds',
-        'PostdRebounds','PostRebounds','PostAssists','PostSteals','PostBlocks',
-        'PostTurnovers','PostPF','PostfgAttempted','PostfgMade','PostftAttempted',
-        'PostftMade','PostthreeAttempted','PostthreeMade','PostDQ'
-    ], axis=1)
-
-    players_teams.sort_values(by=["playerID", "year", "stint"], inplace=True)
-
-    players = players.rename(columns={'bioID': 'playerID'})
-
-    prev_stats = get_past_player_stats(players_teams)
-
-    dataset = players_teams.merge(players, on='playerID', how='left')
-
-    dataset = dataset.merge(prev_stats, on=['playerID','year'], how='left')
-
-
-    dataset = dataset.fillna(0)
-    # Deal with age
-    dataset = applyAge(dataset,players)
-    # Deal with awards
-    dataset = getNumAwardsPlayer(dataset, awards)
-
-    dataset = dataset.drop('birthDate', axis=1)
-    dataset = dataset.drop('deathDate', axis=1)
-    dataset.to_csv("processDataSet/output_player_teams.csv", index=False)
-
-    return dataset
-
-
-csv_teams = pd.read_csv("./dataset/players_teams.csv")
-csv_player = pd.read_csv("./dataset/players.csv")
-csv_awards = pd.read_csv("./dataset/awards_players.csv")
-
-setupPlayerTeams(csv_teams, csv_player, csv_awards)

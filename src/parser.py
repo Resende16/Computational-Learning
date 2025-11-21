@@ -1,4 +1,6 @@
 import pandas as pd
+
+from data import HistoricalData, PreseasonData
 # chat goat 
 
 def parse_awards_players(path="dataset/awards_players.csv"):
@@ -32,21 +34,22 @@ def parse_teams(path="dataset/teams.csv"):
 
 
 def generate_preseason_data(coaches_df, players_df, teams_df, year):
-    
-    
     coaches_year = coaches_df[coaches_df['year'] == year].copy()
     coaches_preseason = coaches_year[['coachID', 'year', 'tmID', 'lgID']].copy()
     coaches_preseason['stint'] = 0
-
 
     players_year = players_df[players_df['year'] == year].copy()
     players_preseason = players_year[['playerID', 'year', 'tmID', 'lgID']].copy()
     players_preseason['stint'] = 0
 
-  
     teams_preseason = teams_df[teams_df['year'] == year].copy()
 
-    return coaches_preseason, players_preseason, teams_preseason
+    return PreseasonData(
+        coaches=coaches_preseason,
+        players=players_preseason,
+        teams=teams_preseason
+    )
+
 
 
 
@@ -55,27 +58,26 @@ def load_historical_data(year,
                          path_players_teams="dataset/players_teams.csv",
                          path_coaches="dataset/coaches.csv",
                          path_awards_players="dataset/awards_players.csv",
-                         path_teams_post="dataset/teams_post.csv"):
-
+                         path_teams_post="dataset/teams_post.csv",
+                         path_teams="dataset/teams.csv",
+                         path_players="dataset/players.csv"):
     df_series_post = pd.read_csv(path_series_post)
     df_players_teams = pd.read_csv(path_players_teams)
     df_coaches = pd.read_csv(path_coaches)
     df_awards_players = pd.read_csv(path_awards_players)
     df_teams_post = pd.read_csv(path_teams_post)
+    df_teams = pd.read_csv(path_teams)
+    df_players = pd.read_csv(path_players)
 
-    df_series_post_hist = df_series_post[df_series_post['year'] < year].copy()
-    df_players_teams_hist = df_players_teams[df_players_teams['year'] < year].copy()
-    df_coaches_hist = df_coaches[df_coaches['year'] < year].copy()
-    df_awards_players_hist = df_awards_players[df_awards_players['year'] < year].copy()
-    df_teams_post_hist = df_teams_post[df_teams_post['year'] < year].copy()
-
-    return (df_series_post_hist,
-            df_players_teams_hist,
-            df_coaches_hist,
-            df_awards_players_hist,
-            df_teams_post_hist)
-
-
+    return HistoricalData(
+        awards = df_awards_players[df_awards_players['year'] < year].copy(),
+        coaches = df_coaches[df_coaches['year'] < year].copy(),
+        players_teams = df_players_teams[df_players_teams['year'] < year].copy(),
+        teams = df_teams[df_teams['year'] < year].copy(),
+        series_post = df_series_post[df_series_post['year'] < year].copy(),
+        teams_post = df_teams_post[df_teams_post['year'] < year].copy(),
+        players = df_players
+    )
 
 
 

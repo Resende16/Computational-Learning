@@ -3,8 +3,9 @@ import joblib
 from sklearn.preprocessing import StandardScaler
 from sklearn.ensemble import RandomForestRegressor
 
+from predictions.rankPrections import predtionsHeuristic
+from processData.loadFeatures_team_ranking import load_features
 from parser import generate_preseason_data, load_historical_data
-from scipy.stats import spearmanr
 
 
 def train_and_save_model(df, save_path="final_rank_model.pkl"):
@@ -43,7 +44,7 @@ def standandart_prediction(df, df_history, features):
     return df_result
 
 
-def predict_ranking_by_conference(df_test, df_history, model_path="final_rank_model.pkl"):
+def predict_ranking_by_conference(df_test, model_path="final_rank_model.pkl"):
     bundle = joblib.load(model_path)
     model = bundle["model"]
     scaler = bundle["scaler"]
@@ -53,8 +54,6 @@ def predict_ranking_by_conference(df_test, df_history, model_path="final_rank_mo
 
     for conf in df_test['confID'].unique():
         df_conf = df_test[df_test['confID'] == conf].copy()
-        
-        df_conf = standandart_prediction(df_conf, df_history, features)
         
         X_conf = scaler.transform(df_conf[features])
         df_conf['predicted_rank'] = model.predict(X_conf)
@@ -118,12 +117,9 @@ def evaluate_accuracy_all_years(df_teams, df_history, start_year=2, end_year=10,
         train_and_save_model(df_history_year, save_path=model_path)
 
         # Gerar dados de pré-temporada para o ano atual
-        coaches_preseason, players_preseason, teams_preseason = generate_preseason_data(
-            df_coaches, df_players, df_teams, year=year
-        )
-
+       
         # Previsão
-        predictions = predict_ranking_by_conference(teams_preseason, df_history_year, model_path=model_path)
+        predictions = predict_ranking_by_conference(df_teams, df_history_year, model_path=model_path)
 
         # Dados reais do ano
         df_actual = df_teams[df_teams['year'] == year]
@@ -137,27 +133,3 @@ def evaluate_accuracy_all_years(df_teams, df_history, start_year=2, end_year=10,
         print(f"Acurácia por conferência: {accuracy_by_conf}")
 
     return overall_accuracy_by_year, accuracy_by_conf_by_year
-
-
-
-df_coaches = pd.read_csv("dataset/coaches.csv")
-df_players = pd.read_csv("dataset/players_teams.csv")
-df_teams = pd.read_csv("dataset/teams.csv")
-
-
-coaches_preseason, players_preseason, teams_preseason = generate_preseason_data(
-    df_coaches, df_players, df_teams, year=10
-)
-df_series_post_hist,df_players_teams_hist,df_coaches_hist,df_awards_players_hist,df_teams_post_hist= load_historical_data(10)
-
-# Dataset histórico para treino
-df_history = pd.read_csv("./processDataSet/output_teams.csv")
-train_and_save_model(df_history)
-
-
-predictions = predict_ranking_by_conference(teams_preseason, df_history)
-df_actual = df_teams[df_teams['year'] == 10]  # exemplo
-
-accuracy_by_conf, overall_accuracy = evaluate_exact_accuracy(predictions, df_actual)
-print(accuracy_by_conf, overall_accuracy)
-print(predictions[['tmID', 'name', 'predicted_rank', 'confID']])
