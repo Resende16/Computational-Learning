@@ -1,36 +1,16 @@
 
 
 import pandas as pd
+pd.set_option('future.no_silent_downcasting', True)
 
-from models.rankModels.loadFeaturePrediction import load_features_preseasonData
-from models.rankModels.loadFeatures import load_features_historical
-from models.rankModels.rankModels import evaluate_exact_accuracy, predict_ranking_by_conference, train_and_save_model
-from parser import get_preseason_data, get_historical_data
+
+from models.rankModels.rankModels import evaluate_accuracy_all_years_v2
 
 
     
 if __name__ == "__main__":
-
-    df_coaches = pd.read_csv("dataset/coaches.csv")
-    df_playersTeams = pd.read_csv("dataset/players_teams.csv")
-    df_teams = pd.read_csv("dataset/teams.csv")
-
-    year=10
-    preseasonData = get_preseason_data(year)
-    historicalData = get_historical_data(year)
-
-    print("data loaded")
-    # Dataset histórico para treino
-    df_teamsTrain=load_features_historical(historicalData,features=["playestatsteam","numprizeteam"])
-    print("features loaded")
-    train_and_save_model(df_teamsTrain, save_path="final_rank_model.pkl")
-    print("trained")
-  
-    teamsTest=load_features_preseasonData(preseasonData, historicalData, features=["playestatsteam","numprizeteam"])
-    predictions = predict_ranking_by_conference(teamsTest.teams)
-
-    df_actual = df_teams[df_teams['year'] == year]  # exemplo
-
-    accuracy_by_conf, overall_accuracy = evaluate_exact_accuracy(predictions, df_actual)
-    print(accuracy_by_conf, overall_accuracy)
-    print(predictions[['tmID', 'name', 'predicted_rank', 'confID']])
+   df_teams = pd.read_csv("dataset/teams.csv")
+   features = ["feature_engineering", "playestatsteam", "numprizeteam"]
+   overall_accuracy_by_year, accuracy_by_conf_by_year=evaluate_accuracy_all_years_v2(df_teams, features=features)  
+   print("Overall accuracy by year:", overall_accuracy_by_year)
+   print("Accuracy by conference by year:", accuracy_by_conf_by_year)

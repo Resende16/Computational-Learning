@@ -1,8 +1,16 @@
 
 from data import HistoricalData, PreseasonData
 from processData.processDataPlayer_team import getPreseason_past_player_stats, getPreseason_num_awards_player
-from processData.processDataTeams import getPreseasonPlayerStatsByTeam, num_prizes_by_team, num_prizes_by_team_preseason
+from processData.processDataTeams import  get_last_year_engineered_features, get_pass_stats, getPreseasonPlayerStatsByTeam, num_prizes_by_team, num_prizes_by_team_preseason
 
+def team_prediction_features(preseasonData:PreseasonData,historicalData:HistoricalData):
+    preseasonData=get_pass_stats(preseasonData, historicalData)
+    return preseasonData
+
+def  feature_engineering_teams_prediction(preseasonData:PreseasonData,historicalData:HistoricalData):
+    preseasonData=get_last_year_engineered_features(preseasonData)
+    return preseasonData
+    
 
 def playerStatTeamPrediction(preseasonData:PreseasonData,historicalData:HistoricalData):
     preseasonData=getPreseason_past_player_stats(preseasonData, historicalData)
@@ -18,13 +26,14 @@ def num_prizes_by_team_prediction(preseasonData:PreseasonData,historicalData:His
 
     
 def load_features_preseasonData(preseasonData:PreseasonData,historicalData:HistoricalData,features):
+    preseasonData=team_prediction_features(preseasonData, historicalData)
     for feature in features:
+        if feature=="feature_engineering":
+            preseasonData=feature_engineering_teams_prediction(preseasonData, historicalData)
         if feature=="playestatsteam":
             preseasonData=playerStatTeamPrediction(preseasonData, historicalData)
-            print("playestatsteam done")
         if feature=="numprizeteam":
             preseasonData=num_prizes_by_team_prediction(preseasonData, historicalData)
-            print("numprizeteam done")
 
 
     return preseasonData 

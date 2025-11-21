@@ -2,7 +2,9 @@ import pandas as pd
 
 import numpy as np
 
-from data import PreseasonData
+from data import HistoricalData, PreseasonData
+
+
 
 
 
@@ -88,8 +90,57 @@ def feature_engineering_teams(df: pd.DataFrame) -> pd.DataFrame:
 
     return df
 
+def get_last_year_engineered_features(preseasonData: PreseasonData):
+    teams_augmented=feature_engineering_teams(preseasonData.teams)
+    
+    preseasonData_augmented = PreseasonData(
+        coaches=preseasonData.coaches,
+        player_teams=preseasonData.player_teams,  
+        teams=teams_augmented
+    )
+    return preseasonData_augmented
+
+
+
+
+def get_pass_stats(preseasonData: PreseasonData, historicalData: HistoricalData):
+
+    year = preseasonData.teams['year'].iloc[0]
+    teams_preseason = preseasonData.teams.copy()
+    teams_hist = historicalData.teams[historicalData.teams['year'] < year].copy()
+
+    last_season_per_team = teams_hist.groupby('tmID')['year'].max().reset_index()
+    last_stats = teams_hist.merge(last_season_per_team, on=['tmID', 'year'], how='inner')
+
+    cols_to_add = [col for col in last_stats.columns if col not in ['year', 'lgID', 'tmID', 'franchID', 'confID', 'name', 'arena']]
+    last_stats = last_stats[['tmID', 'year'] + cols_to_add]
+    last_stats = last_stats.rename(columns={'year': 'prev_year'})
+
+
+    teams_augmented = pd.merge(
+        teams_preseason,
+        last_stats,
+        how='left',
+        on='tmID'
+    )
+    
+
+
+    preseasonData_augmented = PreseasonData(
+        coaches=preseasonData.coaches,
+        player_teams=preseasonData.player_teams,  
+        teams=teams_augmented
+    )
+
+    return preseasonData_augmented
+
+
+
+    
 def encode_confID(df: pd.DataFrame) -> pd.DataFrame:
     df['confID'] = df['confID'].replace({'EA': 0, 'WE': 1})
+    df['confID'] = df['confID'].infer_objects(copy=False)
+
     return df
 
 def progress(row):

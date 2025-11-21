@@ -3,8 +3,12 @@ import joblib
 from sklearn.preprocessing import StandardScaler
 from sklearn.ensemble import RandomForestRegressor
 
+from models.rankModels.loadFeaturePrediction import load_features_preseasonData
+from models.rankModels.loadFeatures import clean_feature, load_features_historical
+from parser import get_historical_data, get_preseason_data
 
-def train_and_save_model(df, save_path="final_rank_model.pkl"):
+
+def train_and_save_model(df):
     df = df.copy()
     numerical_features = df.select_dtypes(include=['int64', 'float64']).columns.tolist()
     drop_cols = ['year', 'tmID', 'confID', 'rank', 'playoff', 'W', 'L']
@@ -19,13 +23,8 @@ def train_and_save_model(df, save_path="final_rank_model.pkl"):
     model = RandomForestRegressor(n_estimators=500, random_state=42)
     model.fit(X_scaled, y)
 
-    joblib.dump({
-        "model": model,
-        "scaler": scaler,
-        "features": features
-    }, save_path)
 
-    print(f"Modelo treinado e guardado em '{save_path}'")
+
     return model, scaler, features
 
 
@@ -40,11 +39,8 @@ def standandart_prediction(df, df_history, features):
     return df_result
 
 
-def predict_ranking_by_conference(df_test, model_path="final_rank_model.pkl"):
-    bundle = joblib.load(model_path)
-    model = bundle["model"]
-    scaler = bundle["scaler"]
-    features = bundle["features"]
+def predict_ranking_by_conference(df_test, model,scaler,features):
+
 
     df_test_result = pd.DataFrame()
 
@@ -98,34 +94,42 @@ def evaluate_exact_accuracy(df_predicted, df_actual, conf_col='confID', team_col
     return results, overall_accuracy
 
 
-
-def evaluate_accuracy_all_years(df_teams, df_history, start_year=2, end_year=10, model_path="final_rank_model.pkl"):
-   
+def evaluate_accuracy_all_years_v2(
+    df_teams,
+    start_year=2,
+    end_year=10,
+    features=[],
+    model_path="final_rank_model.pkl"
+):
     overall_accuracy_by_year = {}
     accuracy_by_conf_by_year = {}
 
     for year in range(start_year, end_year + 1):
-        print(f"\nAvaliação para o ano {year}:")
 
-        df_history_year = df_history[df_history['year'] < year]
+        preseasonData = get_preseason_data(year)
+        historicalData = get_historical_data(year)
+        historicalDataX = get_historical_data(year)
+
+        df_teamsTrainX = load_features_historical(historicalData, features=features)
+
+        model, scaler, featuresModel = train_and_save_model(df_teamsTrainX)
+
+        historicalDataX = clean_feature(historicalDataX)
+        teamsTest = load_features_preseasonData(preseasonData, historicalDataX, features=features)
+        predictions = predict_ranking_by_conference(teamsTest.teams,model, scaler, featuresModel)
         
-        # Treinar modelo com histórico até ano-1
-        train_and_save_model(df_history_year, save_path=model_path)
 
-        # Gerar dados de pré-temporada para o ano atual
-       
-        # Previsão
-        predictions = predict_ranking_by_conference(df_teams, df_history_year, model_path=model_path)
-
-        # Dados reais do ano
         df_actual = df_teams[df_teams['year'] == year]
 
-        # Avaliar acurácia
         accuracy_by_conf, overall_accuracy = evaluate_exact_accuracy(predictions, df_actual)
         overall_accuracy_by_year[year] = overall_accuracy
         accuracy_by_conf_by_year[year] = accuracy_by_conf
 
-        print(f"Acurácia geral: {overall_accuracy:.2f}")
-        print(f"Acurácia por conferência: {accuracy_by_conf}")
-
+       
     return overall_accuracy_by_year, accuracy_by_conf_by_year
+
+"""
+Base case 
+Overall accuracy by year: {2: 0.125, 3: 0.1875, 4: 0.21428571428571427, 5: 0.23076923076923078, 6: 0.3076923076923077, 7: 0.21428571428571427, 8: 0.15384615384615385, 9: 0.21428571428571427, 10: 0.3076923076923077}
+Accuracy by conference by year: {2: {'EA': 0.125, 'WE': 0.125}, 3: {'EA': 0.125, 'WE': 0.25}, 4: {'EA': 0.14285714285714285, 'WE': 0.2857142857142857}, 5: {'EA': 0.0, 'WE': 0.42857142857142855}, 6: {'EA': 0.16666666666666666, 'WE': 0.42857142857142855}, 7: {'EA': 0.14285714285714285, 'WE': 0.2857142857142857}, 8: {'EA': 0.16666666666666666, 'WE': 0.14285714285714285}, 9: {'EA': 0.2857142857142857, 'WE': 0.14285714285714285}, 10: {'EA': 0.14285714285714285, 'WE': 0.5}}
+"""

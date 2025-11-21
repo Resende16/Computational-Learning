@@ -104,11 +104,3 @@ def get_winners_by_conference(df_teams, year):
     
     return winners_by_conf
 
-if __name__ == "__main__":
-    print("\nUnique Awards:", parse_awards_players())
-    print("\nCoaches Summary:", parse_coaches())
-    print("\nPlayers-Teams Summary:", parse_players_teams())
-    print("\nTotal Number of Players:", parse_players())
-    print("\nPlayoff Series:", parse_series_post())
-    print("\nTeams Postseason Summary:", parse_teams_post())
-    print("\nTeams Summary:", parse_teams())
