@@ -38,7 +38,14 @@ def parse_teams(path="dataset/teams.csv"):
 # used for testing + inference
 #--------- --------- --------- ---------
 
-def get_preseason_data(coaches_df, player_teams_df, teams_df, year):
+def get_preseason_data(year, 
+                   path_coaches="dataset/coaches.csv",
+                   path_players_teams="dataset/players_teams.csv",
+                   path_teams="dataset/teams.csv"):
+    coaches_df = pd.read_csv(path_coaches)
+    player_teams_df = pd.read_csv(path_players_teams)
+    teams_df = pd.read_csv(path_teams)
+
     coaches_year = coaches_df[coaches_df['year'] == year].copy()
     coaches_preseason = coaches_year[['coachID', 'year', 'tmID', 'lgID']].copy()
     coaches_preseason['stint'] = 0
