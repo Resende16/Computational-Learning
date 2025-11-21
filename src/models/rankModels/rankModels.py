@@ -98,9 +98,8 @@ def evaluate_accuracy_all_years_v2(
     df_teams,
     start_year=2,
     end_year=10,
-    features=[],
-    model_path="final_rank_model.pkl"
-):
+    features=[]
+    ):
     overall_accuracy_by_year = {}
     accuracy_by_conf_by_year = {}
 
@@ -111,14 +110,18 @@ def evaluate_accuracy_all_years_v2(
         historicalDataX = get_historical_data(year)
 
         df_teamsTrainX = load_features_historical(historicalData, features=features)
+        df_teamsTrainX[df_teamsTrainX['year'] == year].to_csv(f"teamsTrainX_year_{year}.csv", index=False)
+
 
         model, scaler, featuresModel = train_and_save_model(df_teamsTrainX)
 
         historicalDataX = clean_feature(historicalDataX)
         teamsTest = load_features_preseasonData(preseasonData, historicalDataX, features=features)
+        teamsTest.teams[teamsTest.teams['year'] == year].to_csv(f"teamsTest_year_{year}.csv", index=False)
         predictions = predict_ranking_by_conference(teamsTest.teams,model, scaler, featuresModel)
-        
 
+        
+        
         df_actual = df_teams[df_teams['year'] == year]
 
         accuracy_by_conf, overall_accuracy = evaluate_exact_accuracy(predictions, df_actual)
