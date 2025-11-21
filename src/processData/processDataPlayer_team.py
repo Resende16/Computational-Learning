@@ -5,7 +5,7 @@ from data import HistoricalData, PreseasonData
 
 
 # Function to get past player statistics are zero if the player did not play in the previous season
-def get_past_player_stats_test(preseasonData: PreseasonData, historicalData: HistoricalData):
+def getPreseason_past_player_stats(preseasonData: PreseasonData, historicalData: HistoricalData):
 
 
     previous_columns = [
@@ -32,7 +32,7 @@ def get_past_player_stats_test(preseasonData: PreseasonData, historicalData: His
 
     preseasonData_augmented = PreseasonData(
         coaches=preseasonData.coaches,
-        players=players_stats_augmented,
+        playerTeams=players_stats_augmented,
         teams=preseasonData.teams
     )
 
@@ -136,7 +136,7 @@ def getPreseason_num_awards_player(preseasonData: PreseasonData, historicalData:
 
     preseasonData_augmented = PreseasonData(
         coaches=preseasonData.coaches,
-        players=players_with_awards,
+        playerTeams=players_with_awards,
         teams=preseasonData.teams
     )
 

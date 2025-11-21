@@ -178,7 +178,7 @@ def getPreseasonPlayerStatsByTeam(preseasonData: PreseasonData):
                    'threeAttempted', 'threeMade', 'dq']
     sum_past_columns = [f'prev_{col}' for col in sum_columns]
 
-    summed_past_columns = preseasonData.players.groupby(['tmID', 'year'])[sum_past_columns].sum().reset_index()
+    summed_past_columns = preseasonData.playerTeams.groupby(['tmID', 'year'])[sum_past_columns].sum().reset_index()
     summed_past_columns.columns = ['tmID', 'year'] + ['sum_' + col for col in sum_past_columns]
 
     teams_updated = pd.merge(preseasonData.teams, summed_past_columns, how='left', on=['tmID', 'year'])

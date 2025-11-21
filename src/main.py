@@ -18,16 +18,16 @@ if __name__ == "__main__":
 
     preseasonData = generate_preseason_data(df_coaches, df_playersTeams, df_teams, year=10)
     historicalData = load_historical_data(10)
+
     print("data loaded")
     # Dataset histórico para treino
     df_teamsTrain=load_features_historical(historicalData,features=["playestatsteam","numprizeteam"])
     print("features loaded")
     train_and_save_model(df_teamsTrain, save_path="final_rank_model.pkl")
     print("trained")
-    historicalData={}
-
+  
     teamsTest=load_features_preseasonData(preseasonData, historicalData, features=["playestatsteam","numprizeteam"])
-    predictions = predict_ranking_by_conference(teamsTest, df_teams)
+    predictions = predict_ranking_by_conference(teamsTest.teams)
 
     df_actual = df_teams[df_teams['year'] == 10]  # exemplo
 

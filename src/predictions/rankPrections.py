@@ -1,11 +1,11 @@
 
 from data import HistoricalData, PreseasonData
-from processData.processDataPlayer_team import get_past_player_stats_test, getPreseason_num_awards_player
+from processData.processDataPlayer_team import getPreseason_past_player_stats, getPreseason_num_awards_player
 from processData.processDataTeams import getPreseasonPlayerStatsByTeam, num_prizes_by_team, num_prizes_by_team_preseason
 
 
 def playerStatTeamPrediction(preseasonData:PreseasonData,historicalData:HistoricalData):
-    preseasonData=get_past_player_stats_test(preseasonData, historicalData)
+    preseasonData=getPreseason_past_player_stats(preseasonData, historicalData)
     preseasonData = getPreseasonPlayerStatsByTeam(preseasonData)
     
     return preseasonData

@@ -69,6 +69,8 @@ def load_historical_data(year,
     df_teams = pd.read_csv(path_teams)
     df_players = pd.read_csv(path_players)
 
+    
+
     return HistoricalData(
         awards = df_awards_players[df_awards_players['year'] < year].copy(),
         coaches = df_coaches[df_coaches['year'] < year].copy(),
