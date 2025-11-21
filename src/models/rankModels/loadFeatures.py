@@ -5,11 +5,13 @@ from processData.processDataPlayer_team import applyAge, get_past_player_stats, 
 from processData.processDataTeams import cleanTeams, feature_engineering_teams, getPlayerStatsByTeam, num_prizes_by_team
 
 
-def clean_feature(awardsDf, coachesDf, playersDf, teamsDf,playerTeams, seriesPostDf, teamsPostDf):
-    coachesDf= cleanCoach(coachesDf)
-    teamsDf= cleanTeams(teamsDf)
-    awardsDf= cleanAwards(awardsDf)
-    
+def clean_feature(historicalData:HistoricalData):
+    historicalData.coaches= cleanCoach(historicalData.coaches)
+    historicalData.teams= cleanTeams(historicalData.teams)
+    historicalData.awards= cleanAwards(historicalData.awards)
+    return historicalData
+
+
 def feature_engineering(teamsDf):
     teamsDf=feature_engineering_teams(teamsDf)
 
@@ -48,14 +50,17 @@ def age_feature(playersTeamsDf, playersDf):
    
 #Feature list["playestatsteam","coachprize","pastcoachstats","numprizeteam","ageplayer"]
 def load_features_historical(historicalData:HistoricalData,features):
+    historicalData=clean_feature(historicalData)
     for feature in features:
         if feature=="playestatsteam":
             teamsDf=playerStatTeam(historicalData.teams, historicalData.players_teams, historicalData.players)
             print("playestatsteam done")
-        elif feature=="numprizeteam":
+        if feature=="numprizeteam":
             teamsDf=num_prize_team(teamsDf, historicalData.players_teams, historicalData.awards)
             print("numprizeteam done")
-
+        if feature=="feature_engineering":
+            teamsDf=feature_engineering(teamsDf)
+            print("feature_engineering done")
 
     return teamsDf 
     

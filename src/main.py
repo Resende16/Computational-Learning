@@ -2,10 +2,10 @@
 
 import pandas as pd
 
+from models.rankModels.loadFeaturePrediction import load_features_preseasonData
 from models.rankModels.loadFeatures import load_features_historical
 from models.rankModels.rankModels import evaluate_exact_accuracy, predict_ranking_by_conference, train_and_save_model
 from parser import get_preseason_data, get_historical_data
-from predictions.rankPrections import load_features_preseasonData
 
 
     
@@ -15,9 +15,9 @@ if __name__ == "__main__":
     df_playersTeams = pd.read_csv("dataset/players_teams.csv")
     df_teams = pd.read_csv("dataset/teams.csv")
 
-
-    preseasonData = get_preseason_data(df_coaches, df_playersTeams, df_teams, year=10)
-    historicalData = get_historical_data(10)
+    year=10
+    preseasonData = get_preseason_data(year)
+    historicalData = get_historical_data(year)
 
     print("data loaded")
     # Dataset histórico para treino
@@ -29,7 +29,7 @@ if __name__ == "__main__":
     teamsTest=load_features_preseasonData(preseasonData, historicalData, features=["playestatsteam","numprizeteam"])
     predictions = predict_ranking_by_conference(teamsTest.teams)
 
-    df_actual = df_teams[df_teams['year'] == 10]  # exemplo
+    df_actual = df_teams[df_teams['year'] == year]  # exemplo
 
     accuracy_by_conf, overall_accuracy = evaluate_exact_accuracy(predictions, df_actual)
     print(accuracy_by_conf, overall_accuracy)

@@ -14,9 +14,9 @@ def getPreseason_past_player_stats(preseasonData: PreseasonData, historicalData:
         'ftAttempted', 'ftMade', 'threeAttempted', 'threeMade', 'dq'
     ]
 
-    year = preseasonData.playerTeams['year'].iloc[0]
+    year = preseasonData.player_teams['year'].iloc[0]
 
-    players_preseason = preseasonData.playerTeams.copy()  # tem ['playerID', 'year', 'tmID', 'lgID', 'stint']
+    players_preseason = preseasonData.player_teams.copy()  # tem ['playerID', 'year', 'tmID', 'lgID', 'stint']
 
     past_stats = historicalData.players_teams[historicalData.players_teams['year'] < year].copy()
 
@@ -32,7 +32,7 @@ def getPreseason_past_player_stats(preseasonData: PreseasonData, historicalData:
 
     preseasonData_augmented = PreseasonData(
         coaches=preseasonData.coaches,
-        playerTeams=players_stats_augmented,
+        player_teams=players_stats_augmented,
         teams=preseasonData.teams
     )
 
@@ -120,7 +120,7 @@ def applyAge(players_teams,player):
 
 def getPreseason_num_awards_player(preseasonData: PreseasonData, historicalData: HistoricalData):
 
-    players_preseason = preseasonData.playerTeams.copy()
+    players_preseason = preseasonData.player_teams.copy()
     year = players_preseason['year'].iloc[0]
 
     awards_hist = historicalData.awards[historicalData.awards['year'] < year].copy()
@@ -136,7 +136,7 @@ def getPreseason_num_awards_player(preseasonData: PreseasonData, historicalData:
 
     preseasonData_augmented = PreseasonData(
         coaches=preseasonData.coaches,
-        playerTeams=players_with_awards,
+        player_teams=players_with_awards,
         teams=preseasonData.teams
     )
 
@@ -162,7 +162,7 @@ def getNumAwardsPlayer(playersTeamsDf, awardData):
     
     return merged_data
 
-def getNumAwardsCoach(coachDataset,teamDataset, ):
+def getNumAwardsCoach(coachDataset,teamDataset):
     pass
 
 

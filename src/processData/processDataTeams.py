@@ -124,7 +124,7 @@ def getPreviusPlayof(teams):
 def num_prizes_by_team_preseason(preseasonData: PreseasonData):
 
     teams = preseasonData.teams.copy()
-    players = preseasonData.playerTeams.copy()
+    players = preseasonData.player_teams.copy()
 
     playerTeams = players.merge(teams, on=['tmID', 'year'], how='left')
 
@@ -142,7 +142,7 @@ def num_prizes_by_team_preseason(preseasonData: PreseasonData):
     # Atualiza o PreseasonData
     preseasonData_augmented = PreseasonData(
         coaches=preseasonData.coaches,
-        playerTeams=preseasonData.playerTeams,
+        player_teams=preseasonData.player_teams,
         teams=teams_augmented
     )
 
@@ -178,14 +178,14 @@ def getPreseasonPlayerStatsByTeam(preseasonData: PreseasonData):
                    'threeAttempted', 'threeMade', 'dq']
     sum_past_columns = [f'prev_{col}' for col in sum_columns]
 
-    summed_past_columns = preseasonData.playerTeams.groupby(['tmID', 'year'])[sum_past_columns].sum().reset_index()
+    summed_past_columns = preseasonData.player_teams.groupby(['tmID', 'year'])[sum_past_columns].sum().reset_index()
     summed_past_columns.columns = ['tmID', 'year'] + ['sum_' + col for col in sum_past_columns]
 
     teams_updated = pd.merge(preseasonData.teams, summed_past_columns, how='left', on=['tmID', 'year'])
 
     preseasonData_augmented = PreseasonData(
         coaches=preseasonData.coaches,
-        playerTeams=preseasonData.playerTeams,
+        player_teams=preseasonData.player_teams,
         teams=teams_updated
     )
 
