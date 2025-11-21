@@ -2,6 +2,8 @@ import pandas as pd
 
 import numpy as np
 
+from data import PreseasonData
+
 
 
 def feature_engineering_teams(df: pd.DataFrame) -> pd.DataFrame:
@@ -119,6 +121,34 @@ def getPreviusPlayof(teams):
     teams['playoff_progress_past']=teams.groupby('tmID')['playoff_progress'].shift(1)
     return teams
 
+def num_prizes_by_team_preseason(preseasonData: PreseasonData):
+
+    teams = preseasonData.teams.copy()
+    players = preseasonData.playerTeams.copy()
+
+    playerTeams = players.merge(teams, on=['tmID', 'year'], how='left')
+
+    team_prizes = (
+        playerTeams.groupby(['tmID', 'year'])['num_award_last']
+        .sum()
+        .reset_index()
+        .rename(columns={'num_award_last': 'team_num_awards_last'})
+    )
+
+    # Junta ao DataFrame das equipas e preenche com zero onde não houver dados
+    teams_augmented = teams.merge(team_prizes, on=["tmID", "year"], how="left")
+    teams_augmented['team_num_awards_last'] = teams_augmented['team_num_awards_last'].fillna(0)
+
+    # Atualiza o PreseasonData
+    preseasonData_augmented = PreseasonData(
+        coaches=preseasonData.coaches,
+        playerTeams=preseasonData.playerTeams,
+        teams=teams_augmented
+    )
+
+    return preseasonData_augmented
+
+
 def num_prizes_by_team(teams, team_player):
    
     teams.sort_values(by=["tmID", "year"], inplace=True)
@@ -137,7 +167,31 @@ def num_prizes_by_team(teams, team_player):
     teams['team_num_awards_last'] = teams['team_num_awards_last'].fillna(0)
     
     return teams
+
 # nota players negativos acabam por afetar negativamente uma equipoa
+
+def getPreseasonPlayerStatsByTeam(preseasonData: PreseasonData):
+
+    sum_columns = ['GP', 'GS', 'minutes', 'points', 'oRebounds', 'dRebounds',
+                   'rebounds', 'assists', 'steals', 'blocks', 'turnovers', 'PF',
+                   'fgAttempted', 'fgMade', 'ftAttempted', 'ftMade',
+                   'threeAttempted', 'threeMade', 'dq']
+    sum_past_columns = [f'prev_{col}' for col in sum_columns]
+
+    summed_past_columns = preseasonData.players.groupby(['tmID', 'year'])[sum_past_columns].sum().reset_index()
+    summed_past_columns.columns = ['tmID', 'year'] + ['sum_' + col for col in sum_past_columns]
+
+    teams_updated = pd.merge(preseasonData.teams, summed_past_columns, how='left', on=['tmID', 'year'])
+
+    preseasonData_augmented = PreseasonData(
+        coaches=preseasonData.coaches,
+        playerTeams=preseasonData.playerTeams,
+        teams=teams_updated
+    )
+
+    return preseasonData_augmented
+
+
 def getPlayerStatsByTeam(teams, team_player):
     sum_columns = ['GP', 'GS', 'minutes', 'points', 'oRebounds', 'dRebounds', 'rebounds', 'assists', 'steals', 'blocks', 'turnovers', 'PF', 'fgAttempted', 'fgMade', 'ftAttempted', 'ftMade', 'threeAttempted', 'threeMade', 'dq']
     sum_past_columns = [f'prev_{col}' for col in sum_columns]

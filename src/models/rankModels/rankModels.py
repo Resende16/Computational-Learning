@@ -3,10 +3,6 @@ import joblib
 from sklearn.preprocessing import StandardScaler
 from sklearn.ensemble import RandomForestRegressor
 
-from predictions.rankPrections import predtionsHeuristic
-from processData.loadFeatures_team_ranking import load_features
-from parser import generate_preseason_data, load_historical_data
-
 
 def train_and_save_model(df, save_path="final_rank_model.pkl"):
     df = df.copy()

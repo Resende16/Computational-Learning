@@ -118,14 +118,38 @@ def applyAge(players_teams,player):
     return players_teams
 
 
+def getPreseason_num_awards_player(preseasonData: PreseasonData, historicalData: HistoricalData):
 
-def getNumAwardsPlayer(dataset, awardData):
+    players_preseason = preseasonData.playerTeams.copy()
+    year = players_preseason['year'].iloc[0]
+
+    awards_hist = historicalData.awards[historicalData.awards['year'] < year].copy()
+    awards_count = awards_hist.groupby(['playerID', 'year']).size().reset_index(name='num_award_last')
+
+    last_award_year = awards_count.groupby('playerID')['year'].max().reset_index()
+    last_award_count = awards_count.merge(last_award_year, on=['playerID', 'year'], how='inner')
+    last_award_count = last_award_count[['playerID', 'num_award_last']]
+
+    players_with_awards = players_preseason.merge(last_award_count, on='playerID', how='left')
+
+    players_with_awards['num_award_last'] = players_with_awards['num_award_last'].fillna(0)
+
+    preseasonData_augmented = PreseasonData(
+        coaches=preseasonData.coaches,
+        players=players_with_awards,
+        teams=preseasonData.teams
+    )
+
+    return preseasonData_augmented
+
+
+def getNumAwardsPlayer(playersTeamsDf, awardData):
 
     # Count awards per player per year
     awards_count = awardData.groupby(['playerID', 'year']).size().reset_index(name='num_award_last')
     
     # Merge with dataset
-    merged_data = dataset.merge(awards_count, on=['playerID', 'year'], how='left')
+    merged_data = playersTeamsDf.merge(awards_count, on=['playerID', 'year'], how='left')
     
     # Fill NaN with 0 (players with no awards that year)
     merged_data['num_award_last'] = merged_data['num_award_last'].fillna(0)

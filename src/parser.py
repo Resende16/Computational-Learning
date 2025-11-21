@@ -33,12 +33,12 @@ def parse_teams(path="dataset/teams.csv"):
 
 
 
-def generate_preseason_data(coaches_df, players_df, teams_df, year):
+def generate_preseason_data(coaches_df, player_teams_df, teams_df, year):
     coaches_year = coaches_df[coaches_df['year'] == year].copy()
     coaches_preseason = coaches_year[['coachID', 'year', 'tmID', 'lgID']].copy()
     coaches_preseason['stint'] = 0
 
-    players_year = players_df[players_df['year'] == year].copy()
+    players_year = player_teams_df[player_teams_df['year'] == year].copy()
     players_preseason = players_year[['playerID', 'year', 'tmID', 'lgID']].copy()
     players_preseason['stint'] = 0
 
@@ -46,7 +46,7 @@ def generate_preseason_data(coaches_df, players_df, teams_df, year):
 
     return PreseasonData(
         coaches=coaches_preseason,
-        players=players_preseason,
+        playerTeams=players_preseason,
         teams=teams_preseason
     )
 
