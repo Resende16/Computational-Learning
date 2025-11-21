@@ -14,5 +14,5 @@ class HistoricalData:
 @dataclass
 class PreseasonData:
     coaches: pd.DataFrame
-    playerTeams: pd.DataFrame
+    player_teams: pd.DataFrame
     teams: pd.DataFrame

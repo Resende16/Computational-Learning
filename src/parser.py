@@ -1,7 +1,9 @@
 import pandas as pd
-
 from data import HistoricalData, PreseasonData
-# chat goat 
+
+#--------- --------- --------- 
+# Summary of dataset statistics
+#--------- --------- ---------
 
 def parse_awards_players(path="dataset/awards_players.csv"):
     df = pd.read_csv(path)
@@ -31,36 +33,42 @@ def parse_teams(path="dataset/teams.csv"):
     df = pd.read_csv(path)
     return df[["won", "lost", "GP"]].describe()
 
+#--------- --------- --------- ---------
+# Get preseason data for a year, to be  
+# used for testing + inference
+#--------- --------- --------- ---------
 
-
-def generate_preseason_data(coaches_df, player_teams_df, teams_df, year):
+def get_preseason_data(coaches_df, player_teams_df, teams_df, year):
     coaches_year = coaches_df[coaches_df['year'] == year].copy()
     coaches_preseason = coaches_year[['coachID', 'year', 'tmID', 'lgID']].copy()
     coaches_preseason['stint'] = 0
 
-    players_year = player_teams_df[player_teams_df['year'] == year].copy()
-    players_preseason = players_year[['playerID', 'year', 'tmID', 'lgID']].copy()
-    players_preseason['stint'] = 0
+    pt_year = player_teams_df[player_teams_df['year'] == year].copy()
+    pt_preseason = pt_year[['playerID', 'year', 'tmID', 'lgID']].copy()
+    pt_preseason['stint'] = 0
 
-    teams_preseason = teams_df[teams_df['year'] == year].copy()
+    teams_year = teams_df[teams_df['year'] == year].copy()
+    teams_preseason = teams_year[['year', 'lgID', 'tmID', 'franchID', 'confID', 'name', 'arena']].copy()
 
     return PreseasonData(
-        coaches=coaches_preseason,
-        playerTeams=players_preseason,
-        teams=teams_preseason
+        coaches = coaches_preseason,
+        player_teams = pt_preseason,
+        teams = teams_preseason
     )
 
+#--------- --------- ---------
+# Get historical data for a year, to
+# be used for model training
+#--------- --------- ---------
 
-
-
-def load_historical_data(year,
-                         path_series_post="dataset/series_post.csv",
-                         path_players_teams="dataset/players_teams.csv",
-                         path_coaches="dataset/coaches.csv",
-                         path_awards_players="dataset/awards_players.csv",
-                         path_teams_post="dataset/teams_post.csv",
-                         path_teams="dataset/teams.csv",
-                         path_players="dataset/players.csv"):
+def get_historical_data(year,
+                        path_series_post="dataset/series_post.csv",
+                        path_players_teams="dataset/players_teams.csv",
+                        path_coaches="dataset/coaches.csv",
+                        path_awards_players="dataset/awards_players.csv",
+                        path_teams_post="dataset/teams_post.csv",
+                        path_teams="dataset/teams.csv",
+                        path_players="dataset/players.csv"):
     df_series_post = pd.read_csv(path_series_post)
     df_players_teams = pd.read_csv(path_players_teams)
     df_coaches = pd.read_csv(path_coaches)
@@ -68,8 +76,6 @@ def load_historical_data(year,
     df_teams_post = pd.read_csv(path_teams_post)
     df_teams = pd.read_csv(path_teams)
     df_players = pd.read_csv(path_players)
-
-    
 
     return HistoricalData(
         awards = df_awards_players[df_awards_players['year'] < year].copy(),
@@ -81,12 +87,8 @@ def load_historical_data(year,
         players = df_players
     )
 
-
-
 def get_winners_by_conference(df_teams, year):
-    
     df_year = df_teams[df_teams['year'] == year].copy()
-    
     df_year = df_year.sort_values(by=['confID', 'rank'])
     
     winners_by_conf = {}
@@ -95,14 +97,11 @@ def get_winners_by_conference(df_teams, year):
     
     return winners_by_conf
 
-
 if __name__ == "__main__":
-    print("\nAwards únicos:", parse_awards_players())
-    print("\nResumo coaches:", parse_coaches())
-    print("\nResumo players_teams:", parse_players_teams())
-    print("\nNúmero total de jogadores:", parse_players())
-    print("\nSéries de playoffs:", parse_series_post())
-    print("\nResumo teams_post:", parse_teams_post())
-    print("\nResumo teams:", parse_teams())
-
-
+    print("\nUnique Awards:", parse_awards_players())
+    print("\nCoaches Summary:", parse_coaches())
+    print("\nPlayers-Teams Summary:", parse_players_teams())
+    print("\nTotal Number of Players:", parse_players())
+    print("\nPlayoff Series:", parse_series_post())
+    print("\nTeams Postseason Summary:", parse_teams_post())
+    print("\nTeams Summary:", parse_teams())
