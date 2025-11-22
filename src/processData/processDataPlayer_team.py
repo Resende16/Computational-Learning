@@ -1,10 +1,9 @@
 import pandas as pd
 import numpy as np
 
-from data import HistoricalData, PreseasonData
 
 
-# Function to get past player statistics are zero if the player did not play in the previous season
+""" # Function to get past player statistics are zero if the player did not play in the previous season
 def getPreseason_past_player_stats(preseasonData: PreseasonData, historicalData: HistoricalData):
 
 
@@ -38,7 +37,7 @@ def getPreseason_past_player_stats(preseasonData: PreseasonData, historicalData:
 
     return preseasonData_augmented
 
-
+ """
 
 
 def get_past_player_stats(players_teams,playersDf):
@@ -118,7 +117,7 @@ def applyAge(players_teams,player):
     return players_teams
 
 
-def getPreseason_num_awards_player(preseasonData: PreseasonData, historicalData: HistoricalData):
+""" def getPreseason_num_awards_player(preseasonData: PreseasonData, historicalData: HistoricalData):
 
     players_preseason = preseasonData.player_teams.copy()
     year = players_preseason['year'].iloc[0]
@@ -140,7 +139,7 @@ def getPreseason_num_awards_player(preseasonData: PreseasonData, historicalData:
         teams=preseasonData.teams
     )
 
-    return preseasonData_augmented
+    return preseasonData_augmented """
 
 
 def getNumAwardsPlayer(playersTeamsDf, awardData):

@@ -2,8 +2,6 @@ import pandas as pd
 
 import numpy as np
 
-from data import HistoricalData, PreseasonData
-
 
 
 
@@ -89,7 +87,7 @@ def feature_engineering_teams(df: pd.DataFrame) -> pd.DataFrame:
     df = df.drop(columns=[col for col in redundant_cols if col in df.columns])
 
     return df
-
+""" 
 def get_last_year_engineered_features(preseasonData: PreseasonData):
     teams_augmented=feature_engineering_teams(preseasonData.teams)
     
@@ -99,9 +97,9 @@ def get_last_year_engineered_features(preseasonData: PreseasonData):
         teams=teams_augmented
     )
     return preseasonData_augmented
+ """
 
-
-
+""" 
 
 def get_pass_stats(preseasonData: PreseasonData, historicalData: HistoricalData):
 
@@ -134,7 +132,7 @@ def get_pass_stats(preseasonData: PreseasonData, historicalData: HistoricalData)
 
     return preseasonData_augmented
 
-
+ """
 
     
 def encode_confID(df: pd.DataFrame) -> pd.DataFrame:
@@ -171,7 +169,7 @@ def encode_playoff_progress(df: pd.DataFrame) -> pd.DataFrame:
 def getPreviusPlayof(teams):
     teams['playoff_progress_past']=teams.groupby('tmID')['playoff_progress'].shift(1)
     return teams
-
+""" 
 def num_prizes_by_team_preseason(preseasonData: PreseasonData):
 
     teams = preseasonData.teams.copy()
@@ -198,7 +196,7 @@ def num_prizes_by_team_preseason(preseasonData: PreseasonData):
     )
 
     return preseasonData_augmented
-
+ """
 
 def num_prizes_by_team(teams, team_player):
    
@@ -220,7 +218,7 @@ def num_prizes_by_team(teams, team_player):
     return teams
 
 # nota players negativos acabam por afetar negativamente uma equipoa
-
+""" 
 def getPreseasonPlayerStatsByTeam(preseasonData: PreseasonData):
 
     sum_columns = ['GP', 'GS', 'minutes', 'points', 'oRebounds', 'dRebounds',
@@ -240,7 +238,7 @@ def getPreseasonPlayerStatsByTeam(preseasonData: PreseasonData):
         teams=teams_updated
     )
 
-    return preseasonData_augmented
+    return preseasonData_augmented """
 
 
 def getPlayerStatsByTeam(teams, team_player):

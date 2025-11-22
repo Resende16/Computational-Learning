@@ -3,9 +3,10 @@ import joblib
 from sklearn.preprocessing import StandardScaler
 from sklearn.ensemble import RandomForestRegressor
 
-from models.rankModels.loadFeaturePrediction import load_features_preseasonData
-from models.rankModels.loadFeatures import clean_feature, load_features_historical
-from parser import get_historical_data, get_preseason_data
+from models.rankModels.loadFeatures import load_features
+from parser import get_season_with_preseason
+
+
 
 
 def train_and_save_model(df):
@@ -105,26 +106,30 @@ def evaluate_accuracy_all_years_v2(
 
     for year in range(start_year, end_year + 1):
 
-        preseasonData = get_preseason_data(year)
-        historicalData = get_historical_data(year)
-        historicalDataX = get_historical_data(year)
 
-        df_teamsTrainX = load_features_historical(historicalData, features=features)
-        df_teamsTrainX[df_teamsTrainX['year'] == year].to_csv(f"teamsTrainX_year_{year}.csv", index=False)
+        seasonData = get_season_with_preseason(year)
 
+        # Extrai features para todos os dados de uma vez
+        df_all_features = load_features(seasonData, features=features)
 
-        model, scaler, featuresModel = train_and_save_model(df_teamsTrainX)
+        # Filtra treino (anos < year) e teste (ano == year)
+        df_train = df_all_features[df_all_features['year'] < year].copy()
+        df_test  = df_all_features[df_all_features['year'] == year].copy()
 
-        historicalDataX = clean_feature(historicalDataX)
-        teamsTest = load_features_preseasonData(preseasonData, historicalDataX, features=features)
-        teamsTest.teams[teamsTest.teams['year'] == year].to_csv(f"teamsTest_year_{year}.csv", index=False)
-        predictions = predict_ranking_by_conference(teamsTest.teams,model, scaler, featuresModel)
-
+        df_train.to_csv(f"features_year_{year}_train.csv", index=False)
+        df_test.to_csv(f"features_year_{year}_test.csv", index=False)
         
+        
+        
+                # ... resto do teu pipeline igual
+        model, scaler, featuresModel = train_and_save_model(df_train)
+        predictions = predict_ranking_by_conference(df_test, model, scaler, featuresModel)
+        print(predictions)
         
         df_actual = df_teams[df_teams['year'] == year]
 
         accuracy_by_conf, overall_accuracy = evaluate_exact_accuracy(predictions, df_actual)
+
         overall_accuracy_by_year[year] = overall_accuracy
         accuracy_by_conf_by_year[year] = accuracy_by_conf
 

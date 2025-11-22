@@ -1,12 +1,12 @@
 from turtle import pd
-from data import HistoricalData
+from data import  SeasonData
 from processData.processAward import cleanAwards
 from processData.processCoaches import cleanCoach, get_past_coach_stats, getCoachAwards
 from processData.processDataPlayer_team import applyAge, get_past_player_stats, getNumAwardsPlayer
 from processData.processDataTeams import cleanTeams, feature_engineering_teams, getPlayerStatsByTeam, num_prizes_by_team
 
 
-def clean_feature(historicalData:HistoricalData):
+def clean_feature(historicalData:SeasonData):
     historicalData.coaches= cleanCoach(historicalData.coaches)
     historicalData.teams= cleanTeams(historicalData.teams)
     historicalData.awards= cleanAwards(historicalData.awards)
@@ -48,7 +48,7 @@ def age_feature(playersTeamsDf, playersDf):
     players_teams=applyAge(playersTeamsDf, playersDf)
     return players_teams
    
-def toThepast(historicalData: HistoricalData):
+def toThepast(historicalData: SeasonData):
 
     df = historicalData.teams.copy()
 
@@ -65,7 +65,7 @@ def toThepast(historicalData: HistoricalData):
 
 
 #Feature list["playestatsteam","coachprize","pastcoachstats","numprizeteam","ageplayer"]
-def load_features_historical(historicalData:HistoricalData,features):
+def load_features(historicalData:SeasonData,features):
 
     historicalData=clean_feature(historicalData)
     historicalData.teams=toThepast(historicalData)
