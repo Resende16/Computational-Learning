@@ -55,7 +55,11 @@ def get_preseason_data(year,
 
     players_teams_preseason = (pd.read_csv(path_players_teams)
                 .query('year == @year')
-                .loc[:, ['playerID', 'year', 'tmID', 'lgID']]
+                .loc[:, ['playerID', 'year', 'tmID', 'lgID', 'stint']]
+            # drop duplicate playerIDs and keep first stint only
+            # otherwise leaks mid-season team transfers
+                .sort_values(by=['playerID', 'tmID', 'stint'])
+                .drop_duplicates(subset=['playerID', 'tmID'], keep='first')
                 .assign(stint=0))
 
     teams_preseason = (pd.read_csv(path_teams)
@@ -161,8 +165,8 @@ def main(year):
     postseason_data = get_postseason_data(year)
 
     # Print to CSV file
-    preseason_data.coaches.to_csv(f"preseason_coaches_y{year}.csv", index=False)
-    postseason_data.coaches.to_csv(f"postseason_coaches_y{year}.csv", index=False)
+    preseason_data.coaches.to_csv(f"preseason_coaches_{year}.csv", index=False)
+    postseason_data.coaches.to_csv(f"postseason_coaches_{year}.csv", index=False)
 
     print(f"Season data for year {year} saved to CSV files.")
 
