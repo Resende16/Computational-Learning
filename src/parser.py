@@ -1,3 +1,4 @@
+import argparse
 import pandas as pd
 from data import SeasonData
 
@@ -151,17 +152,23 @@ def get_winners_by_conference(df_teams, year):
     
     return winners_by_conf
 
+#--------- --------- ---------
+# Utility to test parsing functions
+#--------- --------- ---------
 
-if __name__ == "__main__":
-    # Get preseason data for season 8
-    year = 6
+def main(year):
     preseason_data = get_preseason_data(year)
     postseason_data = get_postseason_data(year)
 
-    # Print the preseason data to CSV files
-    preseason_data.coaches.to_csv("preseason_coaches_season_8.csv", index=False)
-    postseason_data.coaches.to_csv("postseason_coaches_season_8.csv", index=False)
+    # Print to CSV file
+    preseason_data.coaches.to_csv(f"preseason_coaches_y{year}.csv", index=False)
+    postseason_data.coaches.to_csv(f"postseason_coaches_y{year}.csv", index=False)
 
+    print(f"Season data for year {year} saved to CSV files.")
 
-    print("Preseason data for season 8 has been saved to CSV files.")
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Fetch and save pre and post-season data for an WNBA season")
+    parser.add_argument("year", nargs="?", type=int, default=10, help="Year for the season data")
+    args = parser.parse_args()
 
+    main(args.year)
