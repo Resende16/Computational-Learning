@@ -2,7 +2,12 @@ from dataclasses import dataclass
 import pandas as pd
 
 @dataclass
-class HistoricalData:
+class SeasonData:
+    """
+    Container for WNBA season data. May represent
+    pre-season or post-season data for a given year, as well
+    as historical data spanning multiple years, for training.
+    """
     awards: pd.DataFrame
     coaches: pd.DataFrame
     players_teams: pd.DataFrame
@@ -10,9 +15,3 @@ class HistoricalData:
     series_post: pd.DataFrame
     teams_post: pd.DataFrame
     players: pd.DataFrame
-
-@dataclass
-class PreseasonData:
-    coaches: pd.DataFrame
-    player_teams: pd.DataFrame
-    teams: pd.DataFrame
