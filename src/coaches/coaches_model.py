@@ -2,6 +2,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from ..data import *
 from ..parser import *
+from datetime import datetime
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
 import os
 import random
@@ -148,7 +149,9 @@ def evaluate_model(model, feature_fn, verbose=True, plot=True):
 
 def generate_plots(results, save_to_file=True):
     fig, axes = plt.subplots(2, 2, figsize=(14, 10))
-    fig.suptitle('Model Performance Across Seasons', fontsize=16, fontweight='bold')
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    fig.suptitle(f'Model Performance Across Seasons\nGenerated @ {timestamp}', 
+            fontsize=16, fontweight='bold')
     
     colors = ['#2E86AB', '#A23B72', '#F18F01', '#C73E1D', '#6A994E', '#BC4B51']
     metrics = [
