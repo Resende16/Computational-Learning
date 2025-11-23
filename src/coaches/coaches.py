@@ -4,19 +4,19 @@ from data import *
 from parser import *
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
 
-#--------- --------- --------- 
+#--------- --------- ---------
 # Get set of teams that changed coaches mid-season
 #--------- --------- ---------
 def get_teams_with_coach_changes(coaches_df):
     return coaches_df[coaches_df['stint'] > 0]['tmID'].unique().tolist()
 
-#--------- --------- --------- 
+#--------- --------- ---------
 # Engineer features to be used by the model
 #--------- --------- ---------
 def engineer_features(historical_data):
     return None
 
-#--------- --------- --------- 
+#--------- --------- ---------
 # Train a model for a given year
 #--------- --------- ---------
 
@@ -43,7 +43,7 @@ def train_model(model, year, feature_fn=engineer_features):
     model.fit(X, y)
     return model
 
-#--------- --------- --------- 
+#--------- --------- ---------
 # Test a model for a given year
 #--------- --------- ---------
 
@@ -78,7 +78,7 @@ def test_model(model, year, feature_fn=engineer_features):
         roc_auc = roc_auc
     )
 
-#--------- --------- --------- 
+#--------- --------- ---------
 # Evaluate a model for a given year
 #--------- --------- ---------
 
