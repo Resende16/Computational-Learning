@@ -20,7 +20,7 @@ def engineer_features(historical_data):
 # Train a model for a given year
 #--------- --------- ---------
 
-def train_model(year, model=None, feature_fn=engineer_features):
+def train_model(model, year, feature_fn=engineer_features):
     train_df = pd.DataFrame()
 
     for y in range(1, year):
@@ -77,3 +77,33 @@ def test_model(model, year, feature_fn=engineer_features):
         f1 = f1_score(y_true, y_pred, zero_division=0),
         roc_auc = roc_auc
     )
+
+#--------- --------- --------- 
+# Evaluate a model for a given year
+#--------- --------- ---------
+
+def evaluate_model(model, year, feature_fn=engineer_features, verbose=True):
+    if model is None:
+        raise ValueError("ERROR: Model must be provided!")
+    if feature_fn is None:
+        raise ValueError("ERROR: Feature function must be provided!")
+    
+    trained_model = train_model(model, year, feature_fn)
+
+    results = test_model(trained_model, year, feature_fn)
+    
+    if verbose:
+        print(f"\n=== YEAR {year} ===")
+        y_true = results.predictions['actual']
+        y_pred = results.predictions['predicted']
+
+        print(f"Coach changes: {y_true.sum()}/{len(y_true)}")
+        print(f"Predicted changes: {y_pred.sum()}/{len(y_pred)}")
+
+        print("\n---- Metrics ----")
+        print(f"Precision: {results.precision:.3f}")
+        print(f"Recall: {results.recall:.3f}")
+        print(f"F1: {results.f1:.3f}")
+        print(f"ROC AUC: {results.roc_auc:.3f}")
+    
+    return results
