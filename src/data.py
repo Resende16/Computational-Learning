@@ -19,8 +19,9 @@ class SeasonData:
 @dataclass
 class ModelResults:
     """
-    Container for model evaluation results
+    Container for model evaluation results for a given year.
     """
+    year: int
     predictions: pd.DataFrame
     accuracy: float
     precision: float
