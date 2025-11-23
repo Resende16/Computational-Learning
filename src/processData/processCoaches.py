@@ -78,7 +78,7 @@ def get_past_coach_stats(coaches):
     coaches.rename(columns=rename_map, inplace=True)
     return coaches
 def cleanCoach(df: pd.DataFrame) -> pd.DataFrame:
-    df = df.drop(columns=['lgID'], axis=1)
+    df = df.drop(columns=['lgID'], axis=1, errors="ignore")
     return df
 
 
