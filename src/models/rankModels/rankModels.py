@@ -40,23 +40,30 @@ def standandart_prediction(df, df_history, features):
     return df_result
 
 
-def predict_ranking_by_conference(df_test, model,scaler,features):
-
-
+def predict_ranking_by_conference(df_test, model, scaler, features):
     df_test_result = pd.DataFrame()
 
     for conf in df_test['confID'].unique():
         df_conf = df_test[df_test['confID'] == conf].copy()
         
+
         X_conf = scaler.transform(df_conf[features])
         df_conf['predicted_rank'] = model.predict(X_conf)
-        
-        df_conf['predicted_rank'] = df_conf['predicted_rank'].rank(method='min', ascending=True)
-        
+
+        df_conf['predicted_rank'] = (
+            df_conf['predicted_rank']
+            .rank(method='min', ascending=True)
+            .astype(int)
+        )
+
         df_test_result = pd.concat([df_test_result, df_conf], ignore_index=True)
 
-    df_test_result = df_test_result.sort_values(["confID", "predicted_rank"]).reset_index(drop=True)
+    df_test_result = df_test_result.sort_values(
+        ["confID", "predicted_rank"]
+    ).reset_index(drop=True)
+
     return df_test_result
+
 
 def evaluate_exact_accuracy(df_predicted, df_actual, conf_col='confID', team_col='tmID', rank_col='predicted_rank'):
     """
@@ -73,9 +80,10 @@ def evaluate_exact_accuracy(df_predicted, df_actual, conf_col='confID', team_col
         df_conf_actual = df_actual[df_actual[conf_col] == conf].sort_values('rank')
         real_ranks = df_conf_actual[[team_col, 'rank']].set_index(team_col)['rank'].to_dict()
         
-        # Ranking previsto
+     
+
         df_conf_pred = df_predicted[df_predicted[conf_col] == conf].sort_values(rank_col)
-        
+      
         # Contar acertos exatos
         correct = 0
         for _, row in df_conf_pred.iterrows():
@@ -109,10 +117,8 @@ def evaluate_accuracy_all_years_v2(
 
         seasonData = get_season_with_preseason(year)
 
-        # Extrai features para todos os dados de uma vez
         df_all_features = load_features(seasonData, features=features)
 
-        # Filtra treino (anos < year) e teste (ano == year)
         df_train = df_all_features[df_all_features['year'] < year].copy()
         df_test  = df_all_features[df_all_features['year'] == year].copy()
 
@@ -121,12 +127,26 @@ def evaluate_accuracy_all_years_v2(
         
         
         
-                # ... resto do teu pipeline igual
         model, scaler, featuresModel = train_and_save_model(df_train)
         predictions = predict_ranking_by_conference(df_test, model, scaler, featuresModel)
-        print(predictions)
         
         df_actual = df_teams[df_teams['year'] == year]
+        conf_map = {'EA': 0, 'WE': 1}
+        df_actual['confID'] = df_actual['confID'].map(conf_map)
+
+
+        """   print(
+        df_actual
+            .sort_values('rank')
+            .loc[:, ['tmID', 'confID', 'rank']])
+
+        print(
+            predictions
+                .sort_values('predicted_rank')
+                .loc[:, ['tmID', 'confID', 'predicted_rank']] )
+                
+        """
+
 
         accuracy_by_conf, overall_accuracy = evaluate_exact_accuracy(predictions, df_actual)
 

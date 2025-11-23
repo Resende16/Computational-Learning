@@ -8,14 +8,20 @@ import numpy as np
 
 def feature_engineering_teams(df: pd.DataFrame) -> pd.DataFrame:
 
-    # value get from basket statistics formulas        
-    df['possessions'] = 0.5 * (
-    (df['o_fga'] + 0.4 * df['o_fta'] - 1.07 * (df['o_oreb'] / (df['o_oreb'] + df['d_dreb'])) * (df['o_fga'] - df['o_fgm']) + df['o_to'])
-  + (df['d_fga'] + 0.4 * df['d_fta'] - 1.07 * (df['d_oreb'] / (df['d_oreb'] + df['o_dreb'])) * (df['d_fga'] - df['d_fgm']) + df['d_to']))
+    # value get from basket statistics formulas  
     
-    df['off_rating'] = (df['o_pts'] / df['possessions']) * 100
-    df['def_rating'] = (df['d_pts'] / df['possessions']) * 100
+    df['possessions_total'] = 0.5 * (
+        (df['o_fga'] + 0.4 * df['o_fta'] - 1.07 * (df['o_oreb'] / (df['o_oreb'] + df['d_dreb'])) * (df['o_fga'] - df['o_fgm']) + df['o_to'])
+    + (df['d_fga'] + 0.4 * df['d_fta'] - 1.07 * (df['d_oreb'] / (df['d_oreb'] + df['o_dreb'])) * (df['d_fga'] - df['d_fgm']) + df['d_to'])
+    )
+
+    # possessions por jogo (o valor que “devia” estar perto de 90–110)
+    df['possessions'] = df['possessions_total'] / df['GP']
+
+    df['off_rating'] = (df['o_pts'] / df['possessions'])        # pontos por posse
+    df['def_rating'] = (df['d_pts'] / df['possessions'])
     df['net_rating'] = df['off_rating'] - df['def_rating']
+        
 
     df['point_diff'] = df['o_pts'] - df['d_pts']
 

@@ -49,26 +49,41 @@ def age_feature(playersTeamsDf, playersDf):
     return players_teams
    
 def toThepast(historicalData: SeasonData):
-
     df = historicalData.teams.copy()
 
     id_cols = ['tmID']
+    target_cols = ['rank']       
 
     df_sorted = df.sort_values(id_cols + ['year']).copy()
 
-    feature_cols = [col for col in df.columns if col not in id_cols + ['year']]
+    if 'rank' in df_sorted.columns:
+        df_sorted['rank_prev'] = (
+            df_sorted
+            .groupby(id_cols)['rank']
+            .shift(1)
+            .fillna(0)
+        )
 
-    df_sorted[feature_cols] = df_sorted.groupby(id_cols)[feature_cols].shift(1)
-    df_sorted = df_sorted.fillna(0)
+    feature_cols = [
+        col for col in df.columns
+        if col not in id_cols + ['year'] + target_cols
+    ]
+
+    df_sorted[feature_cols] = (
+        df_sorted
+        .groupby(id_cols)[feature_cols]
+        .shift(1)
+        .fillna(0)
+    )
 
     return df_sorted
 
 
 #Feature list["playestatsteam","coachprize","pastcoachstats","numprizeteam","ageplayer"]
 def load_features(historicalData:SeasonData,features):
-
-    historicalData=clean_feature(historicalData)
     historicalData.teams=toThepast(historicalData)
+    historicalData=clean_feature(historicalData)
+
 
     teamsDf=historicalData.teams
     
