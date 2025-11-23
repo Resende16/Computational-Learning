@@ -133,11 +133,12 @@ def evaluate_model(model, feature_fn, verbose=True, plot=True):
         print(f"Avg. Precision: {avg_precision:.3f}")
         print(f"Avg. Recall:    {avg_recall:.3f}")
         print(f"Avg. F1:        {avg_f1:.3f}")
-        print(f"Avg. ROC AUC:   {avg_roc_auc:.3f}")
+        print(f"Avg. ROC AUC:   {avg_roc_auc:.3f}\n")
     
     if plot:
         model_name = type(model).__name__
-        generate_plots( { model_name: results } )
+        fig = generate_plots( { model_name: results } )
+        return results, fig
     
     return results
 
@@ -145,7 +146,7 @@ def evaluate_model(model, feature_fn, verbose=True, plot=True):
 # Generate plots for model evaluation
 #--------- --------- ---------
 
-def generate_plots(results):
+def generate_plots(results, save_to_file=True):
     fig, axes = plt.subplots(2, 2, figsize=(14, 10))
     fig.suptitle('Model Performance Across Seasons', fontsize=16, fontweight='bold')
     
@@ -168,6 +169,14 @@ def generate_plots(results):
             ax.plot(years, values, marker='o', linewidth=2, markersize=6, 
                    color=color, label=model_name)
         
+            for year, value in zip(years, values):
+                ax.annotate(f'{value:.2f}', 
+                    xy=(year, value),
+                    xytext=(0, 8),
+                    textcoords='offset points',
+                    ha='center',
+                    fontsize=10)
+        
         ax.set_xlabel('Season', fontsize=12, fontweight='bold')
         ax.set_ylabel(title, fontsize=12, fontweight='bold')
         ax.set_title(title, fontsize=14, fontweight='bold')
@@ -178,12 +187,10 @@ def generate_plots(results):
     
     plt.tight_layout()
 
-    unique_id = ''.join(random.choices(string.ascii_lowercase + string.digits, k=5))
-    filename = f"plot_{unique_id}.png"
+    if save_to_file:
+        unique_id = ''.join(random.choices(string.ascii_lowercase + string.digits, k=5))
+        filepath = f"plot_{unique_id}.png"
+        plt.savefig(filepath, dpi=300, bbox_inches='tight')
+        print(f"Saved plot to {filepath}!")
 
-    this_dir = os.path.dirname(os.path.abspath(__file__))
-    filepath = os.path.join(this_dir, filename)
-
-    plt.savefig(filepath, dpi=300, bbox_inches='tight')
-    print(f"Saved plot to {filepath}!")
-    plt.close()
+    return fig
