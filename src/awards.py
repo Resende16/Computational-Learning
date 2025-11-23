@@ -18,36 +18,68 @@ class AwardModelOptimal:
             'points_per_game_z', 'efficiency_z', 'assists_per_game_z', 'rebounds_per_game_z',
             'wins_z', 'minutes_per_game_z', 'fg_pct_z', 'true_shooting_z'
         ],
+
+        # Baseado essencialemnte no efficiency (impacto total dos pontos + assists + ressaltos - perdas (turnovers),
+        # fg (eficacia a lançar) e minutes_per_game (jogador que jogue bastante tempo é mais importante para a equipa)
+        # além de todos os atributos base.
+
         'Defensive Player of the Year': [
             'blocks_per_game_z', 'steals_per_game_z', 'dRebounds_per_game_z', 'def_rating_z',
             'PF_z', 'minutes_per_game_z', 'num_award_last_z'
         ],
+
+        # Aqui temos em conta os blocks, steals, rebounds, def_rating (que avalia a prestação defensiva da equipa),
+        # O numero de faltas (que é um fator penalizador), minutos jogados (a tal importancia para a equipa)
+        # E por fim se ja ganhou alguma award anteriormente (num_award_last_z)
+
         'Sixth Woman of the Year': [
             'points_per_game_z', 'bench_ratio', 'efficiency_z', 'minutes_per_game_z', 'GS_per_GP_z'
         ],
+
+        # bench_ratio garante que a jogadora vem do banco e depois é avaliado tal como MVP
+
         'Most Improved Player': [
             'points_per_game_delta_z', 'efficiency_delta_z', 'minutes_per_game_delta_z',
             'rebounds_per_game_delta_z', 'assists_per_game_delta_z'
         ],
+
+        # Aqui demos uso das features com deltas, para avaliar evoluções entre as diferentes temporadas
+
         'WNBA Finals Most Valuable Player': [
             'points_per_game_z', 'efficiency_z', 'minutes_per_game_z',
             'assists_per_game_z', 'rebounds_per_game_z'
         ],
+
+
+
         'All-Star Game Most Valuable Player': [
             'points_per_game_z', 'efficiency_z', 'minutes_per_game_z',
             'wins_z', 'num_award_last_z', 'true_shooting_z'
         ],
+
+
+
         'Kim Perrot Sportsmanship Award': [
             'PF_z', 'turnovers_z', 'assists_per_game_z',
             'minutes_per_game_z', 'years_in_league_z', 'games_played_career_z',
             'turnovers_per_minute_z', 'assist_to_turnover_z'
         ],
+
+        # Aqui avaliamos a disciplina das jogadoras (menos faltas - < PF_z), o altruismo (numero de assistencias),
+        # Alem do baixo numero de turnovers
+
         'Rookie of the Year': [
             'points_per_game_z', 'efficiency_z', 'age_z'
         ],
+
+        # Aqui utilizamos a age_z para filtrar apenas os rookies e depois mais uma vez usamos as metricas do MVP
+
         'WNBA All-Decade Team': [
             'games_played_career_z', 'efficiency_career_z', 'points_per_game_career_z'
         ],
+
+        
+
         'WNBA All Decade Team Honorable Mention': [
             'games_played_career_z', 'efficiency_career_z', 'points_per_game_career_z'
         ],
