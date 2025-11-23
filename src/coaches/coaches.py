@@ -1,109 +1,145 @@
+from coaches_features import *
+from coaches_model import *
+from sklearn.linear_model import LogisticRegression
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import RandomForestClassifier
+import matplotlib.pyplot as plt
 import pandas as pd
-import numpy as np
-from data import *
-from parser import *
-from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
 
-#--------- --------- ---------
-# Get set of teams that changed coaches mid-season
-#--------- --------- ---------
-def get_teams_with_coach_changes(coaches_df):
-    return coaches_df[coaches_df['stint'] > 0]['tmID'].unique().tolist()
 
-#--------- --------- ---------
-# Engineer features to be used by the model
-#--------- --------- ---------
-def engineer_features(historical_data):
-    return None
-
-#--------- --------- ---------
-# Train a model for a given year
-#--------- --------- ---------
-
-def train_model(model, year, feature_fn=engineer_features):
-    train_df = pd.DataFrame()
-
-    for y in range(1, year):
-        preseason = get_preseason_data(y)
-        postseason = get_postseason_data(y)
-        historical = get_historical_data(y)
+def main():
+    """
+    Evaluate multiple models across years 2-10 and generate comparison graphs.
+    """
+    # Define models to evaluate
+    models = {
+        'Logistic Regression': LogisticRegression(max_iter=1000, random_state=42),
+        'Decision Tree': DecisionTreeClassifier(max_depth=5, random_state=42),
+        'Random Forest': RandomForestClassifier(n_estimators=100, max_depth=5, random_state=42)
+    }
+    
+    # Years to evaluate
+    years = range(2, 11)
+    
+    # Store results for each model
+    all_results = {model_name: {
+        'years': [],
+        'precision': [],
+        'recall': [],
+        'f1': [],
+        'roc_auc': []
+    } for model_name in models.keys()}
+    
+    # Evaluate each model for each year
+    print("=" * 60)
+    print("EVALUATING MODELS FOR COACH CHANGE PREDICTION")
+    print("=" * 60)
+    
+    for model_name, model in models.items():
+        print(f"\n{'=' * 60}")
+        print(f"MODEL: {model_name}")
+        print(f"{'=' * 60}")
         
-        features_df = feature_fn(preseason, historical)
+        for year in years:
+            try:
+                # Create a fresh copy of the model for each year
+                if model_name == 'Logistic Regression':
+                    model_copy = LogisticRegression(max_iter=1000, random_state=42)
+                elif model_name == 'Decision Tree':
+                    model_copy = DecisionTreeClassifier(max_depth=5, random_state=42)
+                else:
+                    model_copy = RandomForestClassifier(n_estimators=100, max_depth=5, random_state=42)
+                
+                # Evaluate model
+                results = evaluate_model(model_copy, year, engineer_features, verbose=True)
+                
+                # Store results
+                all_results[model_name]['years'].append(year)
+                all_results[model_name]['precision'].append(results.precision)
+                all_results[model_name]['recall'].append(results.recall)
+                all_results[model_name]['f1'].append(results.f1)
+                all_results[model_name]['roc_auc'].append(results.roc_auc)
+                
+            except Exception as e:
+                print(f"Error evaluating {model_name} for year {year}: {e}")
+    
+    # Generate plots for each model
+    print(f"\n{'=' * 60}")
+    print("GENERATING PLOTS")
+    print(f"{'=' * 60}")
+    
+    for model_name in models.keys():
+        generate_model_plots(model_name, all_results[model_name])
+    
+    # Generate summary CSV files
+    print(f"\n{'=' * 60}")
+    print("GENERATING SUMMARY FILES")
+    print(f"{'=' * 60}")
+    
+    for model_name in models.keys():
+        save_results_to_csv(model_name, all_results[model_name])
+    
+    print("\n" + "=" * 60)
+    print("EVALUATION COMPLETE")
+    print("=" * 60)
+
+
+def generate_model_plots(model_name, results):
+    """
+    Generate a 2x2 grid of plots for precision, recall, F1, and ROC AUC.
+    """
+    fig, axes = plt.subplots(2, 2, figsize=(12, 10))
+    fig.suptitle(f'{model_name} - Performance Metrics Across Seasons', fontsize=16, fontweight='bold')
+    
+    metrics = ['precision', 'recall', 'f1', 'roc_auc']
+    titles = ['Precision', 'Recall', 'F1 Score', 'ROC AUC']
+    
+    for idx, (metric, title) in enumerate(zip(metrics, titles)):
+        row = idx // 2
+        col = idx % 2
+        ax = axes[row, col]
         
-        # Append target variable
-        changed_teams = get_teams_with_coach_changes(postseason.coaches)
-        features_df['changed_coach'] = features_df['tmID'].isin(changed_teams).astype(int)
+        years = results['years']
+        values = results[metric]
         
-        train_df = pd.concat([train_df, features_df], ignore_index=True)
+        ax.plot(years, values, marker='o', linewidth=2, markersize=8, color='#2E86AB')
+        ax.set_xlabel('Season', fontsize=12, fontweight='bold')
+        ax.set_ylabel(title, fontsize=12, fontweight='bold')
+        ax.set_title(title, fontsize=14, fontweight='bold')
+        ax.grid(True, alpha=0.3)
+        ax.set_ylim([0, 1.05])
+        ax.set_xticks(years)
+        
+        # Add value labels on points
+        for x, y in zip(years, values):
+            ax.annotate(f'{y:.2f}', (x, y), textcoords="offset points", 
+                       xytext=(0, 10), ha='center', fontsize=9)
     
-    # Separate features and target
-    X = train_df.drop(['tmID', 'coachID', 'changed_coach'], axis=1)
-    y = train_df['changed_coach']
+    plt.tight_layout()
     
-    model.fit(X, y)
-    return model
+    # Save figure
+    filename = f"{model_name.replace(' ', '_').lower()}_metrics.png"
+    plt.savefig(filename, dpi=300, bbox_inches='tight')
+    print(f"Saved plot: {filename}")
+    plt.close()
 
-#--------- --------- ---------
-# Test a model for a given year
-#--------- --------- ---------
 
-def test_model(model, year, feature_fn=engineer_features):
-    preseason = get_preseason_data(year)
-    historical = get_historical_data(year)
-    postseason = get_postseason_data(year)
-  
-    # Engineer features and append target
-    features_df = feature_fn(preseason, historical)
-    changed_teams = get_teams_with_coach_changes(postseason.coaches)
-    features_df['changed_coach'] = features_df['tmID'].isin(changed_teams).astype(int)
+def save_results_to_csv(model_name, results):
+    """
+    Save model results to a CSV file.
+    """
+    df = pd.DataFrame({
+        'Year': results['years'],
+        'Precision': results['precision'],
+        'Recall': results['recall'],
+        'F1_Score': results['f1'],
+        'ROC_AUC': results['roc_auc']
+    })
     
-    # Make predictions
-    X = features_df.drop(['tmID', 'coachID', 'changed_coach'], axis=1)
-    y_true = features_df['changed_coach']
-    y_pred = model.predict(X)
+    filename = f"{model_name.replace(' ', '_').lower()}_results.csv"
+    df.to_csv(filename, index=False)
+    print(f"Saved results: {filename}")
 
-    # Calculate ROC AUC
-    y_proba = model.predict_proba(X)[:, 1]
-    roc_auc = roc_auc_score(y_true, y_proba)
 
-    # Predictions DF -> tmID, coachID, predicted, actual
-    predictions_df = features_df[['tmID', 'coachID']].assign(predicted=y_pred, actual=y_true)
-    
-    return ModelResults(
-        predictions = predictions_df,
-        accuracy = accuracy_score(y_true, y_pred), # not useful for this problem
-        precision = precision_score(y_true, y_pred, zero_division=0),
-        recall = recall_score(y_true, y_pred, zero_division=0),
-        f1 = f1_score(y_true, y_pred, zero_division=0),
-        roc_auc = roc_auc
-    )
-
-#--------- --------- ---------
-# Evaluate a model for a given year
-#--------- --------- ---------
-
-def evaluate_model(model, year, feature_fn=engineer_features, verbose=True):
-    if model is None:
-        raise ValueError("ERROR: Model must be provided!")
-    if feature_fn is None:
-        raise ValueError("ERROR: Feature function must be provided!")
-    
-    trained_model = train_model(model, year, feature_fn)
-
-    results = test_model(trained_model, year, feature_fn)
-    
-    if verbose:
-        print(f"\n=== YEAR {year} ===")
-        y_true = results.predictions['actual']
-        y_pred = results.predictions['predicted']
-
-        print(f"Coach changes: {y_true.sum()}/{len(y_true)}")
-        print(f"Predicted changes: {y_pred.sum()}/{len(y_pred)}")
-
-        print("\n---- Metrics ----")
-        print(f"Precision: {results.precision:.3f}")
-        print(f"Recall: {results.recall:.3f}")
-        print(f"F1: {results.f1:.3f}")
-        print(f"ROC AUC: {results.roc_auc:.3f}")
-    
-    return results
+if __name__ == "__main__":
+    main()
