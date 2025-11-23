@@ -189,8 +189,12 @@ def generate_plots(results, save_to_file=True):
 
     if save_to_file:
         unique_id = ''.join(random.choices(string.ascii_lowercase + string.digits, k=5))
-        filepath = f"plot_{unique_id}.png"
-        plt.savefig(filepath, dpi=300, bbox_inches='tight')
-        print(f"Saved plot to {filepath}!")
+        filename = f"plot_{unique_id}.png"
+        
+        this_dir = os.path.dirname(os.path.abspath(__file__))
+        filepath = os.path.join(this_dir, filename)
+    
+        plt.savefig(filepath, dpi=400, bbox_inches='tight')
+        print(f"Saved plot to {filename}!")
 
     return fig
