@@ -76,23 +76,11 @@ def get_preseason_data(year,
         players = pd.read_csv(path_players) # <- independent of season
     )
 
+
 #--------- --------- ---------
 # Get postseason data for a year, to be used
 # for evaluating the model against the predictions
 #--------- --------- ---------
-
-
-def get_winners_by_conference(df_teams, year):
-    df_year = df_teams[df_teams['year'] == year].copy()
-    df_year = df_year.sort_values(by=['confID', 'rank'])
-    
-    winners_by_conf = {}
-    for conf in df_year['confID'].unique():
-        winners_by_conf[conf] = df_year[df_year['confID'] == conf]['tmID'].tolist()
-    
-    return winners_by_conf
-
-
 
 def get_postseason_data(
         year,
@@ -214,26 +202,9 @@ def get_season_with_preseason(year,
         players = hist.players  # ou pre.players, é o mesmo ficheiro
     )
 
-
-
-
-
-
-
-
-
-
-
-
-
-
 #--------- --------- ---------
 # Utility to test parsing functions
 #--------- --------- ---------
-
-
-
-
 
 def main(year):
     preseason_data = get_preseason_data(year)
@@ -244,21 +215,6 @@ def main(year):
     postseason_data.coaches.to_csv(f"postseason_coaches_{year}.csv", index=False)
 
     print(f"Season data for year {year} saved to CSV files.")
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 if __name__ == "__main__":
