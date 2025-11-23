@@ -23,7 +23,7 @@ def main():
     for model_name, model in models.items():
         print(f"\n=== EVALUATING {model_name} ===")
 
-        results, plot = evaluate_model(model, engineer_features, verbose=True, plot=True)
+        results, _ = evaluate_model(model, engineer_features, verbose=True, plot=True)
         all_results[model_name] = results
 
     # Generate combined plots
