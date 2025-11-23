@@ -15,7 +15,6 @@ import pandas as pd
 #--------- --------- ---------
 
 def engineer_features(preseason_data, historical_data):
-
     features_list = []
     
     for _, coach_row in preseason_data.coaches.iterrows():
@@ -89,17 +88,13 @@ def engineer_features(preseason_data, historical_data):
     return pd.DataFrame(features_list)
 
 #--------- --------- ---------
-# engineer_features_instability
+# engineer_features_instability- focus on team instability
 # 6 features:
 # changed_coach_last_year, total_coaching_changes, coaching_changes_last_3y,
 # num_coaches_last_3y, coach_tenure_years, team_recent_win_pct
 #--------- --------- ---------
 
 def engineer_features_instability(preseason_data, historical_data):
-    """
-    Create features focused on team coaching instability.
-    Returns df with tmID, coachID, and engineered features.
-    """
     features_list = []
     
     for _, coach_row in preseason_data.coaches.iterrows():
@@ -159,7 +154,7 @@ def engineer_features_instability(preseason_data, historical_data):
 import pandas as pd
 
 #--------- --------- ---------
-# engineer_features_coach_risk
+# engineer_features_coach_risk- focus on coach instability
 # 10 features:
 # coach_career_win_pct, coach_last_season_win_pct, coach_previously_fired,
 # coach_years_exp, coach_playoff_rate, team_last_season_win_pct,
@@ -168,10 +163,6 @@ import pandas as pd
 #--------- --------- ---------
 
 def engineer_features_coach_risk(preseason_data, historical_data):
-    """
-    Create features focused on coach job security risk.
-    Returns df with tmID, coachID, and engineered features.
-    """
     features_list = []
     
     for _, coach_row in preseason_data.coaches.iterrows():
@@ -253,7 +244,7 @@ def engineer_features_coach_risk(preseason_data, historical_data):
     return pd.DataFrame(features_list)
 
 #--------- --------- ---------
-# engineer_features_hybrid
+# engineer_features_hybrid- focus on both coach and team instability
 # 16 features:
 # coach_last_season_win_pct, coach_career_win_pct, coach_performance_decline,
 # coach_playoff_appearances, coach_total_playoff_wins, coach_fired_before,
@@ -263,10 +254,6 @@ def engineer_features_coach_risk(preseason_data, historical_data):
 #--------- --------- ---------
 
 def engineer_features_hybrid(preseason_data, historical_data):
-    """
-    Hybrid approach: Coach performance + key instability signals.
-    Returns df with tmID, coachID, and engineered features.
-    """
     features_list = []
     
     for _, coach_row in preseason_data.coaches.iterrows():
@@ -377,16 +364,13 @@ def engineer_features_hybrid(preseason_data, historical_data):
     return pd.DataFrame(features_list)
 
 #--------- --------- ---------
-# engineer_features_minimal
+# engineer_features_minimal- minimal feature set, strongest predictors?
 # 5 features:
 # coach_last_win_pct, coach_made_playoffs, team_last_win_pct,
 # team_made_playoffs, tenure
 #--------- --------- ---------
 
 def engineer_features_minimal(preseason_data, historical_data):
-    """
-    Minimal feature set - only the strongest predictors.
-    """
     features_list = []
     
     for _, coach_row in preseason_data.coaches.iterrows():
@@ -429,7 +413,8 @@ def engineer_features_minimal(preseason_data, historical_data):
     return pd.DataFrame(features_list)
 
 #--------- --------- ---------
-# engineer_features_stable_hybrid
+# engineer_features_stable_hybrid-a hybrid between stability
+# of the original + strong signals of minimal
 # 13 features:
 # coach_career_win_pct, coach_years_exp, coach_playoff_appearances,
 # coach_playoff_win_pct, coach_last_win_pct, coach_made_playoffs_last_year,
@@ -439,9 +424,6 @@ def engineer_features_minimal(preseason_data, historical_data):
 #--------- --------- ---------
 
 def engineer_features_stable_hybrid(preseason_data, historical_data):
-    """
-    Stable hybrid: Combines original's consistency with minimal's strong signals.
-    """
     features_list = []
     
     for _, coach_row in preseason_data.coaches.iterrows():
@@ -529,7 +511,7 @@ def engineer_features_stable_hybrid(preseason_data, historical_data):
     return pd.DataFrame(features_list)
 
 #--------- --------- ---------
-# engineer_features_refined
+# engineer_features_refined-removes potentially noisy features of hybrid for stability
 # 10 features:
 # coach_years_exp, coach_career_win_pct, coach_prev_year_win_pct,
 # coach_playoff_appearances, coach_playoff_win_pct, team_avg_win_pct,
@@ -538,9 +520,6 @@ def engineer_features_stable_hybrid(preseason_data, historical_data):
 #--------- --------- ---------
 
 def engineer_features_refined(preseason_data, historical_data):
-    """
-    Refined original: Remove potentially noisy features for more stability.
-    """
     features_list = []
     
     for _, coach_row in preseason_data.coaches.iterrows():
