@@ -63,7 +63,10 @@ def _test_model(model, year, feature_fn):
     y_pred = model.predict(X)
 
     # Calculate ROC AUC
-    y_proba = model.predict_proba(X)[:, 1]
+    if hasattr(model, 'predict_proba'):
+        y_proba = model.predict_proba(X)[:, 1]
+    else:
+        y_proba = model.decision_function(X)
     roc_auc = roc_auc_score(y_true, y_proba)
 
     # Predictions DF -> tmID, coachID, predicted, actual

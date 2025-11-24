@@ -1,8 +1,7 @@
 from .coaches_features import *
 from .coaches_model import *
-from sklearn.linear_model import LogisticRegression
-from sklearn.tree import DecisionTreeClassifier
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression, RidgeClassifier
+from sklearn.svm import SVC
 
 #--------- --------- ---------
 # Evaluate the model using different parameters,
@@ -11,9 +10,49 @@ from sklearn.ensemble import RandomForestClassifier
 
 def main():
     models = {
-        'Logistic Regression': LogisticRegression(max_iter=1000, random_state=42, class_weight='balanced', C=0.5),
-        'Decision Tree': DecisionTreeClassifier(random_state=42, class_weight='balanced', max_depth=4, min_samples_leaf=1),
-        'Random Forest': RandomForestClassifier(n_estimators=50, random_state=42, class_weight='balanced', max_depth=5, min_samples_leaf=1)
+        #--------- ---------
+        # Best models
+        #--------- ---------
+        'Logistic Regression': LogisticRegression(
+            max_iter=1000, 
+            random_state=42, 
+            class_weight='balanced', 
+            C=0.5
+        ),
+        'Ridge Classifier': RidgeClassifier(
+            alpha=1.0, 
+            class_weight='balanced', 
+            random_state=42
+        ),
+        'Ridge Strong': RidgeClassifier(
+            alpha=5.0,
+            class_weight='balanced', 
+            random_state=42
+        ),
+        'Ridge Lighter': RidgeClassifier(
+            alpha=0.6,
+            class_weight='balanced',
+            andom_state=42
+        ),
+        #--------- ---------
+        # OK models, but more unstable
+        #--------- ---------
+        'SVM_Linear_Stable': SVC(
+            kernel='linear',
+            C=0.8,
+            class_weight='balanced',
+            probability=True,
+            random_state=42,
+            max_iter=10000
+        ),
+        'SVM_Linear_Heavy': SVC(
+            kernel='linear',
+            C=1.5,
+            class_weight='balanced',
+            probability=True,
+            random_state=42,
+            max_iter=10000
+        ),
     }
     
     print("=== EVALUATING MODELS ===")
