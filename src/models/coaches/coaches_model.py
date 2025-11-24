@@ -1,15 +1,14 @@
 import pandas as pd
-import matplotlib.pyplot as plt
-from datetime import datetime
+
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
-import os
-import random
-import string
 
-from data import ModelResults
 from parser import get_historical_data, get_postseason_data, get_preseason_data
+from data import ModelResults
+from plot import generate_plots
 
-__all__ = ['evaluate_model', 'generate_plots']
+
+
+__all__ = ['evaluate_model', 'generate_plots', 'try_model_on_year_11']
 
 
 
@@ -156,60 +155,28 @@ def evaluate_model(model, feature_fn, verbose=True, plot=True):
     return results
 
 #--------- --------- ---------
-# Generate plots for model evaluation
+# Try a model on year 11, with no access to post season data
 #--------- --------- ---------
 
-def generate_plots(results, save_to_file=True):
-    fig, axes = plt.subplots(2, 2, figsize=(14, 10))
-    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    fig.suptitle(f'Model Performance Across Seasons\nGenerated @ {timestamp}', 
-            fontsize=16, fontweight='bold')
+def try_model_on_year_11(model, feature_fn, preseason):
+    if model is None:
+        raise ValueError("ERROR: Model must be provided!")
+    if feature_fn is None:
+        raise ValueError("ERROR: Feature function must be provided!")
+    if preseason is None:
+        raise ValueError("ERROR: Pre-season data for year 11 must be provided!")
     
-    colors = ['#2E86AB', '#A23B72', '#F18F01', '#C73E1D', '#6A994E', '#BC4B51']
-    metrics = [
-        ('precision', 'Precision'),
-        ('recall', 'Recall'),
-        ('f1', 'F1 Score'),
-        ('roc_auc', 'ROC AUC')
-    ]
-    
-    for idx, (metric_name, title) in enumerate(metrics):
-        ax = axes[idx // 2, idx % 2]
-        
-        for color_idx, (model_name, model_results) in enumerate(results.items()):
-            years = [r.year for r in model_results]
-            values = [getattr(r, metric_name) for r in model_results]
-            
-            color = colors[color_idx % len(colors)]
-            ax.plot(years, values, marker='o', linewidth=2, markersize=6, 
-                   color=color, label=model_name)
-        
-            for year, value in zip(years, values):
-                ax.annotate(f'{value:.2f}', 
-                    xy=(year, value),
-                    xytext=(0, 8),
-                    textcoords='offset points',
-                    ha='center',
-                    fontsize=10)
-        
-        ax.set_xlabel('Season', fontsize=12, fontweight='bold')
-        ax.set_ylabel(title, fontsize=12, fontweight='bold')
-        ax.set_title(title, fontsize=14, fontweight='bold')
-        ax.grid(True, alpha=0.3)
-        ax.set_ylim([0, 1.05])
-        ax.legend(loc='best', fontsize=9)
-        ax.set_xticks(years)
-    
-    plt.tight_layout()
+    trained_model = _train_model(model, 11, feature_fn)
 
-    if save_to_file:
-        unique_id = ''.join(random.choices(string.ascii_lowercase + string.digits, k=5))
-        filename = f"plot_{unique_id}.png"
-        
-        this_dir = os.path.dirname(os.path.abspath(__file__))
-        filepath = os.path.join(this_dir, filename)
+    # Engineer features
+    historical = get_historical_data(11)
+    features_df = feature_fn(preseason, historical)
     
-        plt.savefig(filepath, dpi=400, bbox_inches='tight')
-        print(f"Saved plot to {filename}!")
+    # Predict
+    X = features_df.drop(['tmID', 'coachID'], axis=1)
+    y_pred = trained_model.predict(X)
 
-    return fig
+    # { tmID, coachID, predicted_coach_change }
+    predictions_df = features_df[['tmID', 'coachID']].assign(predicted_coach_chance=y_pred)
+
+    return predictions_df

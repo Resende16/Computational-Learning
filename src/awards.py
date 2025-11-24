@@ -547,7 +547,7 @@ class AwardModelOptimal:
 
 
 def runYear11A():
-    hist = get_season_with_preseason(11)
+    hist = get_season_with_preseason(10)
     model = AwardModelOptimal(historical_data=hist)
     model.load_and_engineer()
     model.predict_year_11()

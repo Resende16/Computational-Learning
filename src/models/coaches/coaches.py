@@ -1,39 +1,14 @@
-
 from sklearn.linear_model import LogisticRegression, RidgeClassifier
 from sklearn.svm import SVC
-
 from models.coaches.coaches_features import engineer_features
-from models.coaches.coaches_model import _get_teams_with_coach_changes, _train_model, evaluate_model, generate_plots
-from parser import get_historical_data, get_postseason_data, get_preseason_data
+from models.coaches.coaches_model import  evaluate_model, generate_plots, try_model_on_year_11
+from parser import get_preseason_data
 
 #--------- --------- ---------
 # Evaluate the model using different parameters,
 # such as different models and features
 #--------- --------- ---------
 
-
-def runYear11C():
-    modelType=LogisticRegression(
-            max_iter=1000, 
-            random_state=42, 
-            class_weight='balanced', 
-            C=0.5
-        )
-    year=11
-    feature_fn=engineer_features
-    model=_train_model(modelType, year, feature_fn)
-    preseason = get_preseason_data(year)
-    historical = get_historical_data(year)
-    #postseason = get_postseason_data(year)  
-    features_df = feature_fn(preseason, historical)
-    #changed_teams = _get_teams_with_coach_changes(postseason.coaches)
-    #features_df['changed_coach'] = features_df['tmID'].isin(changed_teams).astype(int)
-    
-    # Make predictions
-    X = features_df.drop(['tmID', 'coachID', 'changed_coach'], axis=1)
-    y_true = features_df['changed_coach']
-    y_pred = model.predict(X)
-   
 
 
 def main():
@@ -60,7 +35,7 @@ def main():
         'Ridge Lighter': RidgeClassifier(
             alpha=0.6,
             class_weight='balanced',
-            andom_state=42
+            random_state=42
         ),
         #--------- ---------
         # OK models, but more unstable
@@ -97,6 +72,24 @@ def main():
     generate_plots(all_results, save_to_file=True)
     
     print("Evaluation complete.")
+
+# --- example function for testing for season 11 ---
+
+def main2():
+    season_11_dir = "dataset/season-11/"
+    preseason = get_preseason_data(11, 
+                                season_11_dir + "coaches.csv", 
+                                season_11_dir + "players_teams.csv", 
+                                season_11_dir + "teams.csv",
+                                "dataset/players.csv")
+    model = LogisticRegression(
+            max_iter=1000, 
+            random_state=42, 
+            class_weight='balanced', 
+            C=0.5
+    )
+    results_df = try_model_on_year_11(model, engineer_features, preseason)
+    results_df.to_csv("season-11-coaches.csv", index=False)
 
 if __name__ == "__main__":
     main()

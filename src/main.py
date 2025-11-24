@@ -1,6 +1,7 @@
 import pandas as pd
 from awards import runYear11A
 from models.rankModels.run import  runYear11R
+from models.coaches.coaches import main2
 
 pd.set_option('future.no_silent_downcasting', True)
 
@@ -10,7 +11,7 @@ pd.set_option('future.no_silent_downcasting', True)
 
 def runYear11():
    #runYear11R()
-   #runYear11C()
+   #main2()
    runYear11A()
 
 
