@@ -53,11 +53,12 @@ def mainRank():
         
         #["ToThepastI","playestatsteam5","numprizeteam","coachStats","sameCoach","playoffStreak","ageplayer"],
         ["ToThepastI","feature_engineering","playestatsteam5","numprizeteam","coachStats","sameCoach","playoffStreak","ageplayer"],
-        
+        ["ToThepastI","feature_engineering","playerStatTeamXEngeener","numprizeteam","coachStats","sameCoach","playoffStreak","ageplayer"]
+
     
        
     ]
-    model_types = ["RandomForest","XGBoost","LightGBM"]
+    model_types = ["XGBoost"]
 
 
     all_acc_results, all_mae_results = run_models_and_collect_results(

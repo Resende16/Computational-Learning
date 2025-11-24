@@ -3,6 +3,75 @@ import numpy as np
 
 
 
+def engineer_player_features(df):
+
+    df['minutes_per_game']     = df['minutes']     / df['GP']
+    df['points_per_game']      = df['points']      / df['GP']
+    df['oRebounds_per_game']   = df['oRebounds']   / df['GP']
+    df['dRebounds_per_game']   = df['dRebounds']   / df['GP']
+    df['rebounds_per_game']    = df['rebounds']    / df['GP']
+    df['assists_per_game']     = df['assists']     / df['GP']
+    df['steals_per_game']      = df['steals']      / df['GP']
+    df['blocks_per_game']      = df['blocks']      / df['GP']
+    df['turnovers_per_game']   = df['turnovers']   / df['GP']
+    df['PF_per_game']          = df['PF']          / df['GP']
+
+    df['PostMinutes_per_game']   = df['PostMinutes']   / df['PostGP']
+    df['PostPoints_per_game']    = df['PostPoints']    / df['PostGP']
+    df['PostoRebounds_per_game'] = df['PostoRebounds'] / df['PostGP']
+    df['PostdRebounds_per_game'] = df['PostdRebounds'] / df['PostGP']
+    df['PostRebounds_per_game']  = df['PostRebounds']  / df['PostGP']
+    df['PostAssists_per_game']   = df['PostAssists']   / df['PostGP']
+    df['PostSteals_per_game']    = df['PostSteals']    / df['PostGP']
+    df['PostBlocks_per_game']    = df['PostBlocks']    / df['PostGP']
+    df['PostTurnovers_per_game'] = df['PostTurnovers'] / df['PostGP']
+    df['PostPF_per_game']        = df['PostPF']        / df['PostGP']
+
+    df['fg_percent']      = np.where(df['fgAttempted']      > 0, df['fgMade']      / df['fgAttempted'],      0)
+    df['ft_percent']      = np.where(df['ftAttempted']      > 0, df['ftMade']      / df['ftAttempted'],      0)
+    df['three_percent']   = np.where(df['threeAttempted']   > 0, df['threeMade']   / df['threeAttempted'],   0)
+
+    df['Post_fg_percent']    = np.where(df['PostfgAttempted']    > 0, df['PostfgMade']    / df['PostfgAttempted'],    0)
+    df['Post_ft_percent']    = np.where(df['PostftAttempted']    > 0, df['PostftMade']    / df['PostftAttempted'],    0)
+    df['Post_three_percent'] = np.where(df['PostthreeAttempted'] > 0, df['PostthreeMade'] / df['PostthreeAttempted'], 0)
+
+    remove_cols = [
+        'minutes', 'points', 'oRebounds', 'dRebounds', 'rebounds', 'assists',
+        'steals', 'blocks', 'turnovers', 'PF',
+        'PostMinutes', 'PostPoints', 'PostoRebounds', 'PostdRebounds', 'PostRebounds',
+        'PostAssists', 'PostSteals', 'PostBlocks', 'PostTurnovers', 'PostPF',
+        'fgAttempted', 'fgMade', 'ftAttempted', 'ftMade', 'threeAttempted', 'threeMade',
+        'PostfgAttempted', 'PostfgMade', 'PostftAttempted', 'PostftMade', 'PostthreeAttempted', 'PostthreeMade'
+    ]
+    df = df.drop(columns=[c for c in remove_cols if c in df.columns])
+
+    return df
+def build_prev_player_features_df(team_player):
+    raw_cols = [
+        'playerID', 'year', 'GP', 'minutes', 'points', 'oRebounds', 
+        'dRebounds', 'rebounds', 'assists', 'steals', 'blocks', 'turnovers','PF',
+        'fgAttempted', 'fgMade', 'ftAttempted', 'ftMade', 'threeAttempted', 'threeMade',
+        'PostGP','PostMinutes','PostPoints','PostoRebounds','PostdRebounds','PostRebounds',
+        'PostAssists','PostSteals','PostBlocks','PostTurnovers','PostPF',
+        'PostfgAttempted','PostfgMade','PostftAttempted','PostftMade',
+        'PostthreeAttempted','PostthreeMade'
+    ]
+    all_features = []
+    for year in sorted(team_player['year'].unique()):
+        prev_year = year - 1
+        past_stats = team_player[team_player['year'] == prev_year][raw_cols].copy()
+        agg_stats = past_stats.groupby('playerID').sum().reset_index()
+        if agg_stats.empty:
+            continue
+        engineered = engineer_player_features(agg_stats)
+        engineered['year'] = year
+        all_features.append(engineered)
+    player_feats = pd.concat(all_features, ignore_index=True)
+    roster_new_year = team_player[['playerID', 'year', 'tmID']].drop_duplicates()
+    dfPlayerTeam = roster_new_year.merge(player_feats, on=['playerID', 'year'], how='left')
+    return dfPlayerTeam
+
+
 
 
 def get_past_player_stats(players_teams,playersDf):
@@ -59,8 +128,6 @@ def get_past_player_stats(players_teams,playersDf):
     dataset = players_teams.merge(playersDf, on='playerID', how='left')
     playersTeamsDf = dataset.merge(result_set, on=['playerID','year'], how='left')
     
-
-
 
     return playersTeamsDf
 

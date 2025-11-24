@@ -287,6 +287,40 @@ def getPlayerStatsByTeam(teams, team_player):
     return teams
 
 
+def getPlayerFeatureStatsByTeam(teams, team_player, top_n=7):
+    feature_cols = [
+        'minutes_per_game', 'points_per_game', 'oRebounds_per_game', 'dRebounds_per_game',
+        'rebounds_per_game', 'assists_per_game', 'steals_per_game', 'blocks_per_game',
+        'turnovers_per_game', 'PF_per_game', 'fg_percent', 'ft_percent', 'three_percent'
+    ]
+    sum_prev_cols = [f'prev_{col}' for col in feature_cols if f'prev_{col}' in team_player.columns]
+
+    sort_col = 'prev_minutes_per_game' if 'prev_minutes_per_game' in team_player.columns else 'minutes_per_game'
+
+    tp_sorted = (
+        team_player
+        .sort_values(['tmID', 'year', sort_col], ascending=[True, True, False])
+    )
+
+    tp_sorted['rank_in_team'] = tp_sorted.groupby(['tmID', 'year']).cumcount() + 1
+    tp_top = tp_sorted[tp_sorted['rank_in_team'] <= top_n].copy()
+
+    features_to_sum = sum_prev_cols if sum_prev_cols else feature_cols
+    summed_features = (
+        tp_top
+        .groupby(['tmID', 'year'])[features_to_sum]
+        .sum()
+        .reset_index()
+    )
+
+    summed_features.columns = ['tmID', 'year'] + [f'sum_{col}' for col in features_to_sum]
+
+    teams = pd.merge(teams, summed_features, how='left', on=['tmID', 'year'])
+
+    return teams
+
+
+
 def getPlayerStatsByTeamX(teams, team_player, top_n=7):
     sum_columns = [
         'GP', 'GS', 'minutes', 'points', 'oRebounds', 'dRebounds', 'rebounds',

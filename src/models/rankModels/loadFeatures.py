@@ -2,13 +2,15 @@ import pandas as pd
 from data import  SeasonData
 from processData.processAward import cleanAwards
 from processData.processCoaches import add_coach_playoff_progress_prev, add_coach_total_experience_prev, cleanCoach, get_past_coach_stats, getCoachAwards
-from processData.processDataPlayer_team import applyAge, get_past_player_stats, getNumAwardsPlayer
-from processData.processDataTeams import add_coach_past_stats_to_teams, add_same_coach_feature, add_team_avg_age, cleanTeams, feature_engineering_teams, getPlayerStatsByTeam, getPlayerStatsByTeamX, num_prizes_by_team, playoff_streak
+from processData.processDataPlayer_team import  build_prev_player_features_df, get_past_player_stats,  getNumAwardsPlayer
+from processData.processDataTeams import add_coach_past_stats_to_teams, add_same_coach_feature, add_team_avg_age, cleanTeams, feature_engineering_teams, getPlayerFeatureStatsByTeam, getPlayerStatsByTeam, getPlayerStatsByTeamX, num_prizes_by_team, playoff_streak
+from processData.processDataPlayers import clean_players_df
 
 def clean_feature(historicalData:SeasonData):
     historicalData.coaches= cleanCoach(historicalData.coaches)
     historicalData.teams= cleanTeams(historicalData.teams)
     historicalData.awards= cleanAwards(historicalData.awards)
+    historicalData.players=clean_players_df(historicalData.players)
     return historicalData
 
 
@@ -26,6 +28,12 @@ def playerStatTeam(teamsDf, playersTeamsDf,playersDf,test=False):
     
     return teamsDf
 
+
+def playerStatTeamXEngeener(teamsDf, playersTeamsDf,playersDf,n_top=7):
+    
+    dfPlayerTeam = build_prev_player_features_df(playersTeamsDf)
+    teamsDf = getPlayerFeatureStatsByTeam(teamsDf, dfPlayerTeam, top_n=n_top)
+    return teamsDf
 
 def playerStatTeamX(teamsDf, playersTeamsDf,playersDf,test=False,n_top=7):
    
@@ -237,6 +245,8 @@ def load_features(historicalData:SeasonData,features,testYear):
             teamsDf=add_playoff_streak_feature(teamsDf)
         if feature=="feature_engineering":
             teamsDf=feature_engineering(teamsDf)
+        if feature=="playerStatTeamXEngeener":
+            teamsDf=playerStatTeamXEngeener(teamsDf, historicalData.players_teams, historicalData.players,n_top=5)
         if feature=="playestatsteam5":
             teamsDf=playerStatTeamX(teamsDf, historicalData.players_teams, historicalData.players, n_top=5)
         if feature=="playestatsteam":
