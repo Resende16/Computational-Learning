@@ -141,3 +141,30 @@ def evaluate_model(model, feature_fn, verbose=True, plot=True):
         return results, fig
     
     return results
+
+#--------- --------- ---------
+# Try a model on year 11, with no access to post season data
+#--------- --------- ---------
+
+def try_model_on_year_11(model, year, feature_fn, preseason):
+    if model is None:
+        raise ValueError("ERROR: Model must be provided!")
+    if feature_fn is None:
+        raise ValueError("ERROR: Feature function must be provided!")
+    if preseason is None:
+        raise ValueError("ERROR: Pre-season data for year 11 must be provided!")
+    
+    trained_model = _train_model(model, year, feature_fn)
+
+    # Engineer features
+    historical = get_historical_data(year)
+    features_df = feature_fn(preseason, historical)
+    
+    # Predict
+    X = features_df.drop(['tmID', 'coachID'], axis=1)
+    y_pred = trained_model.predict(X)
+
+    # { tmID, coachID, predicted_coach_change }
+    predictions_df = features_df[['tmID', 'coachID']].assign(predicted_coach_chance=y_pred)
+
+    return predictions_df
