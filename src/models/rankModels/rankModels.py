@@ -2,41 +2,24 @@ import pandas as pd
 import joblib
 from sklearn.preprocessing import StandardScaler
 from sklearn.ensemble import RandomForestRegressor
-import matplotlib
-matplotlib.use("Agg")  
-import matplotlib.pyplot as plt
-
 from models.rankModels.loadFeatures import load_features
 from parser import get_season_with_preseason
 from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
 from sklearn.linear_model import LinearRegression
-import seaborn as sns
 from sklearn.svm import SVR
 from xgboost import XGBRegressor
 from lightgbm import LGBMRegressor
+from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor, StackingRegressor
+from sklearn.linear_model import LinearRegression, ElasticNet
+from sklearn.svm import SVR
+from sklearn.neighbors import KNeighborsRegressor
+from sklearn.preprocessing import StandardScaler
+from xgboost import XGBRegressor
+from lightgbm import LGBMRegressor
 
-def save_rank_correlation(df_train, year, prefix=""):
-    
+from models.rankModels.plots import save_rank_correlation
 
-    num_cols = df_train.select_dtypes(include=['int64', 'float64']).columns
 
-    if 'rank' not in num_cols:
-        num_cols = list(num_cols) + ['rank']
-
-    corr = df_train[num_cols].corr()
-
-    corr_rank = corr[['rank']].sort_values('rank', ascending=False)
-
-    csv_path = f"results/corr/{prefix}corr_rank_year_{year}.csv"
-    corr_rank.to_csv(csv_path)
-
-    plt.figure(figsize=(6, max(4, len(corr_rank) * 0.25)))
-    sns.heatmap(corr_rank, annot=False, cmap="coolwarm", center=0)
-    plt.title(f"Correlation with rank (train < year {year})")
-    plt.tight_layout()
-    png_path = f"results/corr/{prefix}corr_rank_year_{year}.png"
-    plt.savefig(png_path)
-    plt.close()
 
 
 def train_and_save_model(df, model=None):
@@ -44,10 +27,8 @@ def train_and_save_model(df, model=None):
     numerical_features = df.select_dtypes(include=['int64', 'float64']).columns.tolist()
     drop_cols = ['year', 'tmID', 'confID', 'rank']
     features = [f for f in numerical_features if f not in drop_cols]
-
     X = df[features]
     y = df['rank']
-
     scaler = StandardScaler()
     X_scaled = scaler.fit_transform(X)
 
@@ -57,6 +38,12 @@ def train_and_save_model(df, model=None):
         est = GradientBoostingRegressor(random_state=42)
     elif model == 'LinearRegression':
         est = LinearRegression()
+    elif model == 'ElasticNet':
+        est = ElasticNet(alpha=0.1, l1_ratio=0.7, random_state=42)
+    elif model == 'SVM':
+        est = SVR(kernel='rbf', C=1.0)
+    elif model == 'KNN':
+        est = KNeighborsRegressor(n_neighbors=5)
     elif model == 'XGBoost':
         est = XGBRegressor(
             n_estimators=500,
@@ -76,12 +63,20 @@ def train_and_save_model(df, model=None):
             colsample_bytree=0.8,
             random_state=42
         )
+    elif model == 'Stacking':
+        estimators = [
+            ('rf', RandomForestRegressor(n_estimators=100, random_state=42)),
+            ('xgb', XGBRegressor(n_estimators=100, random_state=42, objective='reg:squarederror')),
+            ('lgbm', LGBMRegressor(n_estimators=100, random_state=42)),
+            ('knn', KNeighborsRegressor()),
+            ('lr', LinearRegression())
+        ]
+        est = StackingRegressor(estimators=estimators, final_estimator=GradientBoostingRegressor())
     else:
         raise ValueError(f"Modelo desconhecido: {model}")
 
     est.fit(X_scaled, y)
     return est, scaler, features
-
 
 
 def standandart_prediction(df, df_history, features):
@@ -239,133 +234,10 @@ def evaluate_accuracy_all_years_v2(
     return overall_accuracy_by_year, accuracy_by_conf_by_year, overall_mae_by_year, mae_by_conf_by_year
 
 
-def run_models_and_collect_results(df_teams, feature_sets, model_types,
-                                   start_year=3, end_year=10):
-    all_acc_results = {}   # {(model_type, feature_name): {year: acc}}
-    all_mae_results = {}   # {(model_type, feature_name): {year: mae}}
-
-    for feature_list in feature_sets:
-        feature_name = "+".join(feature_list) if feature_list else "no_features"
-
-        for model_type in model_types:
-            print(f"\n=== FEATURES: {feature_name} | MODEL: {model_type} ===")
-
-            overall_accuracy_by_year, _, overall_mae_by_year, _ = evaluate_accuracy_all_years_v2(
-                df_teams=df_teams,
-                start_year=start_year,
-                end_year=end_year,
-                features=feature_list,
-                modelType=model_type,
-            )
-
-            key = (model_type, feature_name)
-            all_acc_results[key] = overall_accuracy_by_year
-            all_mae_results[key] = overall_mae_by_year
-
-    return all_acc_results, all_mae_results
 
 
-def plot_mae_over_years(all_mae_results,
-                        title_prefix="MAE (rank)",
-                        out_path="results/resultsRanksMae.png"):
 
-    plt.figure(figsize=(10, 6))
-
-    linestyles = ['-', '--', ':']
-    markers = ['o', 's', '^']
-
-    for i, ((model_type, feature_name), year_dict) in enumerate(all_mae_results.items()):
-        years = sorted(year_dict.keys())
-        maes = [year_dict[y] for y in years]
-
-        label = f"{model_type} | {feature_name}"
-        ls = linestyles[i % len(linestyles)]
-        mk = markers[i % len(markers)]
-
-        plt.plot(years, maes, linestyle=ls, marker=mk, label=label)
-
-    plt.xlabel("Year")
-    plt.ylabel("MAE (|rank_real - rank_previsto|)")
-    plt.title(f"{title_prefix} by year")
-    plt.legend()
-    plt.grid(True)
-    plt.tight_layout()
-    plt.savefig(out_path)
-    plt.close()
-    print(f"Gráfico MAE guardado em: {out_path}")
-
-
-def plot_accuracies_over_years(all_results,
-                               title_prefix="Accuracy",
-                               out_path="results/resultsRanks.png"):
-
-    plt.figure(figsize=(10, 6))
-
-    linestyles = ['-', '--', ':']
-    markers = ['o', 's', '^']
-
-    for i, ((model_type, feature_name), year_dict) in enumerate(all_results.items()):
-        years = sorted(year_dict.keys())
-        accs = [year_dict[y] for y in years]
-
-        label = f"{model_type} | {feature_name}"
-        ls = linestyles[i % len(linestyles)]
-        mk = markers[i % len(markers)]
-
-        plt.plot(years, accs, linestyle=ls, marker=mk, label=label)
-
-    plt.xlabel("Year")
-    plt.ylabel("Exact accuracy")
-    plt.title(f"{title_prefix} by year")
-    plt.legend()
-    plt.grid(True)
-    plt.tight_layout()
-    plt.savefig(out_path)
-    plt.close()
-    print(f"Gráfico guardado em: {out_path}")
-
-
-def notPlotsMain(start_year,end_year,features):
-    df_teams = pd.read_csv("dataset/teams.csv")
-    overall_accuracy_by_year, accuracy_by_conf_by_year, overall_mae_by_year, mae_by_conf_by_year=evaluate_accuracy_all_years_v2(df_teams, start_year, end_year,features=features, curr=True)  
-    print("Overall accuracy by year:", overall_accuracy_by_year)
-    print("Accuracy by conference by year:", accuracy_by_conf_by_year)
-
-def mainRank():
-    df_teams = pd.read_csv("dataset/teams.csv")
-    #["toTheFuture","feature_engineering","playestatsteam5","numprizeteam","coachStats","sameCoach"],
-        #["ToThepast","feature_engineering","playestatsteam5","numprizeteam","coachStats","sameCoach"],
-    feature_sets = [
-       
-        #["ToThepastI","feature_engineering","playestatsteam5","numprizeteam","coachStats","sameCoach"],
-        
-        ["ToThepastI","playestatsteam5","numprizeteam","coachStats","sameCoach","playoffStreak","ageplayer"],
-        ["ToThepastI","feature_engineering","playestatsteam5","numprizeteam","coachStats","sameCoach","playoffStreak","ageplayer"],
-        
     
-       
-    ]
-    model_types = ["RandomForest","XGBoost","LightGBM"]
-
-    all_acc_results, all_mae_results = run_models_and_collect_results(
-        df_teams=df_teams,
-        feature_sets=feature_sets,
-        model_types=model_types,
-        start_year=2,
-        end_year=10
-    )
-    print(all_acc_results)
-    plot_accuracies_over_years(
-        all_acc_results,
-        title_prefix="Conference rank accuracy",
-        out_path="results/resultsRanks.png",
-    )
-
-    plot_mae_over_years(
-    all_mae_results,
-    title_prefix="Conference rank MAE",
-    out_path="results/resultsRanksMae.png",
-)
 
 """
 Base case 

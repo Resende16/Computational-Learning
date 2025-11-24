@@ -5,7 +5,6 @@ from processData.processCoaches import add_coach_playoff_progress_prev, add_coac
 from processData.processDataPlayer_team import applyAge, get_past_player_stats, getNumAwardsPlayer
 from processData.processDataTeams import add_coach_past_stats_to_teams, add_same_coach_feature, add_team_avg_age, cleanTeams, feature_engineering_teams, getPlayerStatsByTeam, getPlayerStatsByTeamX, num_prizes_by_team, playoff_streak
 
-
 def clean_feature(historicalData:SeasonData):
     historicalData.coaches= cleanCoach(historicalData.coaches)
     historicalData.teams= cleanTeams(historicalData.teams)
@@ -136,8 +135,6 @@ def toThepastI(historicalData: SeasonData):
 
     return df_sorted
 
-def playoff_exp_coach_prev(coaches, teams):
-    add_coach_playoff_progress_prev
 
 
 def toThepast(historicalData: SeasonData):

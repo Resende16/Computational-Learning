@@ -7,7 +7,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import GradientBoostingClassifier
 
-from parser import get_historical_data
+from parser import get_historical_data, get_season_with_preseason
 from processData.processAward import cleanAwards
 from processData.processDataPlayer_team import get_past_player_stats, getNumAwardsPlayer, applyAge
 from processData.processDataTeams import cleanTeams
@@ -110,8 +110,8 @@ class AwardModelOptimal:
 
         players_teams = get_past_player_stats(players_teams, players_raw)
 
-        players_for_age = players_raw.rename(columns={'bioID': 'playerID'})
-        players_teams = applyAge(players_teams, players_for_age)
+        #players_for_age = players_raw.rename(columns={'bioID': 'playerID'})
+        players_teams = applyAge(players_teams, players_raw)
 
         players_teams = getNumAwardsPlayer(players_teams, awards)
 
@@ -544,6 +544,13 @@ class AwardModelOptimal:
         for award in self.AWARDS:
             pred, _, _ = self.train_and_predict_one(award, list(range(1, 11)), 10)
             print(f"{award}: Previsto para Ano 11: {pred}")
+
+
+def runYear11A():
+    hist = get_season_with_preseason(11)
+    model = AwardModelOptimal(historical_data=hist)
+    model.load_and_engineer()
+    model.predict_year_11()
 
 
 if __name__ == '__main__':

@@ -35,38 +35,52 @@ def parse_teams(path="dataset/teams.csv"):
     df = pd.read_csv(path)
     return df[["won", "lost", "GP"]].describe()
 
-#--------- --------- --------- ---------
-# Get preseason data for a year, to be  
-# used for testing + inference
-#--------- --------- --------- ---------
 
-def get_preseason_data(year,
-                   path_coaches="dataset/coaches.csv",
-                   path_players_teams="dataset/players_teams.csv",
-                   path_teams="dataset/teams.csv",
-                   path_players="dataset/players.csv"):
-    coaches_preseason = (pd.read_csv(path_coaches)
-                .query('year == @year')
-                .loc[:, ['coachID', 'year', 'tmID', 'lgID', 'stint']]
-            # drop dupe coaches for a team, otherwise leaks solution
-            # + stint=0 at season start
-                .sort_values(by=['tmID', 'stint'])
-                .drop_duplicates(subset=['tmID'], keep='first')
-                .assign(stint=0))
+def export_preseason_tables(year,
+                            path_coaches="dataset/coaches.csv",
+                            path_players_teams="dataset/players_teams.csv",
+                            path_teams="dataset/teams.csv",
+                            export_folder="dataset/year11"):
 
-    players_teams_preseason = (pd.read_csv(path_players_teams)
-                .query('year == @year')
-                .loc[:, ['playerID', 'year', 'tmID', 'lgID', 'stint']]
-            # drop duplicate playerIDs and keep first stint only
-            # otherwise leaks mid-season team transfers
-                .sort_values(by=['playerID', 'tmID', 'stint'])
-                .drop_duplicates(subset=['playerID', 'tmID'], keep='first')
-                .assign(stint=0))
+    coaches_preseason = (
+        pd.read_csv(path_coaches)
+        .query('year == @year')
+        .loc[:, ['coachID', 'year', 'tmID', 'lgID', 'stint']]
+        .sort_values(by=['tmID', 'stint'])
+        .drop_duplicates(subset=['tmID'], keep='first')
+        .assign(stint=0)
+    )
+    coaches_preseason.to_csv("dataset/year11/coaches.csv", index=False)
 
-    teams_preseason = (pd.read_csv(path_teams)
-                .query('year == @year')
-                .loc[:, ['year', 'lgID', 'tmID', 'franchID', 'confID', 'name', 'arena']])
+    players_teams_preseason = (
+        pd.read_csv(path_players_teams)
+        .query('year == @year')
+        .loc[:, ['playerID', 'year', 'tmID', 'lgID', 'stint']]
+        .sort_values(by=['playerID', 'tmID', 'stint'])
+        .drop_duplicates(subset=['playerID', 'tmID'], keep='first')
+        .assign(stint=0)
+    )
+    players_teams_preseason.to_csv("dataset/year11/players_teams.csv", index=False)
 
+    teams_preseason = (
+        pd.read_csv(path_teams)
+        .query('year == @year')
+        .loc[:, ['year', 'lgID', 'tmID', 'franchID', 'confID', 'name', 'arena']]
+    )
+    teams_preseason.to_csv("dataset/year11/teams.csv", index=False)
+
+
+
+
+def get_preseason_dataYear11(path_coaches="dataset/year11/coaches.csv",
+                       path_players_teams="dataset/year11/players_teams.csv",
+                        path_teams="dataset/year11/teams.csv",
+                        path_players="dataset/players.csv"):
+    
+    coaches_preseason = pd.read_csv(path_coaches)
+    players_teams_preseason = pd.read_csv(path_players_teams)
+    teams_preseason = pd.read_csv(path_teams)
+    players = pd.read_csv(path_players)
     return SeasonData(
         awards = pd.DataFrame(),
         coaches = coaches_preseason,
@@ -74,8 +88,65 @@ def get_preseason_data(year,
         teams = teams_preseason,
         series_post = pd.DataFrame(),
         teams_post = pd.DataFrame(),
-        players = pd.read_csv(path_players) # <- independent of season
+        players = players
     )
+
+
+
+
+#--------- --------- --------- ---------
+# Get preseason data for a year, to be  
+# used for testing + inference
+#--------- --------- --------- ---------
+
+
+def get_preseason_data(year,
+                   path_coaches="dataset/coaches.csv",
+                   path_players_teams="dataset/players_teams.csv",
+                   path_teams="dataset/teams.csv",
+                   path_players="dataset/players.csv"):
+    
+
+    if year == 11:
+        return get_preseason_dataYear11(
+            path_coaches=path_coaches,
+            path_players_teams=path_players_teams,
+            path_teams=path_teams,
+            path_players=path_players
+        )
+    else:
+
+        coaches_preseason = (pd.read_csv(path_coaches)
+                    .query('year == @year')
+                    .loc[:, ['coachID', 'year', 'tmID', 'lgID', 'stint']]
+                # drop dupe coaches for a team, otherwise leaks solution
+                # + stint=0 at season start
+                    .sort_values(by=['tmID', 'stint'])
+                    .drop_duplicates(subset=['tmID'], keep='first')
+                    .assign(stint=0))
+
+        players_teams_preseason = (pd.read_csv(path_players_teams)
+                    .query('year == @year')
+                    .loc[:, ['playerID', 'year', 'tmID', 'lgID', 'stint']]
+                # drop duplicate playerIDs and keep first stint only
+                # otherwise leaks mid-season team transfers
+                    .sort_values(by=['playerID', 'tmID', 'stint'])
+                    .drop_duplicates(subset=['playerID', 'tmID'], keep='first')
+                    .assign(stint=0))
+
+        teams_preseason = (pd.read_csv(path_teams)
+                    .query('year == @year')
+                    .loc[:, ['year', 'lgID', 'tmID', 'franchID', 'confID', 'name', 'arena']])
+
+        return SeasonData(
+            awards = pd.DataFrame(),
+            coaches = coaches_preseason,
+            players_teams = players_teams_preseason,
+            teams = teams_preseason,
+            series_post = pd.DataFrame(),
+            teams_post = pd.DataFrame(),
+            players = pd.read_csv(path_players) # <- independent of season
+        )
 
 
 #--------- --------- ---------
@@ -170,7 +241,8 @@ def get_season_with_preseason(year,
                               path_teams_post="dataset/teams_post.csv",
                               path_teams="dataset/teams.csv",
                               path_players="dataset/players.csv"):
-
+    
+  
     hist = get_historical_data(
         year=year,
         path_series_post=path_series_post,
@@ -181,14 +253,23 @@ def get_season_with_preseason(year,
         path_teams=path_teams,
         path_players=path_players
     )
+    pre = None
 
-    pre = get_preseason_data(
-        year=year,
-        path_coaches=path_coaches,
-        path_players_teams=path_players_teams,
-        path_teams=path_teams,
-        path_players=path_players
-    )
+    if year == 11:
+        pre = get_preseason_dataYear11(
+            path_coaches=path_coaches,
+            path_players_teams=path_players_teams,
+            path_teams=path_teams,
+            path_players=path_players
+        )
+    else:
+        pre = get_preseason_data(
+            year=year,
+            path_coaches=path_coaches,
+            path_players_teams=path_players_teams,
+            path_teams=path_teams,
+            path_players=path_players
+        )
 
     coaches_all = pd.concat([hist.coaches, pre.coaches], ignore_index=True)
     players_teams_all = pd.concat([hist.players_teams, pre.players_teams], ignore_index=True)
@@ -218,10 +299,3 @@ def main(year):
 
     print(f"Season data for year {year} saved to CSV files.")
 
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Fetch and save pre and post-season data for an WNBA season")
-    parser.add_argument("year", nargs="?", type=int, default=10, help="Year for the season data")
-    args = parser.parse_args()
-
-    main(args.year)
