@@ -12,8 +12,6 @@ from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
 from sklearn.linear_model import LinearRegression
 import seaborn as sns
 from sklearn.svm import SVR
-from sklearn.neighbors import KNeighborsRegressor
-from sklearn.linear_model import Ridge, ElasticNet
 from xgboost import XGBRegressor
 from lightgbm import LGBMRegressor
 
