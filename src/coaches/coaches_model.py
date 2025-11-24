@@ -4,7 +4,7 @@ from ..parser import *
 from ..plot import *
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
 
-__all__ = ['evaluate_model', 'generate_plots']
+__all__ = ['evaluate_model', 'generate_plots', 'try_model_on_year_11']
 
 #--------- --------- ---------
 # Get set of teams that changed coaches mid-season
@@ -146,7 +146,7 @@ def evaluate_model(model, feature_fn, verbose=True, plot=True):
 # Try a model on year 11, with no access to post season data
 #--------- --------- ---------
 
-def try_model_on_year_11(model, year, feature_fn, preseason):
+def try_model_on_year_11(model, feature_fn, preseason):
     if model is None:
         raise ValueError("ERROR: Model must be provided!")
     if feature_fn is None:
@@ -154,10 +154,10 @@ def try_model_on_year_11(model, year, feature_fn, preseason):
     if preseason is None:
         raise ValueError("ERROR: Pre-season data for year 11 must be provided!")
     
-    trained_model = _train_model(model, year, feature_fn)
+    trained_model = _train_model(model, 11, feature_fn)
 
     # Engineer features
-    historical = get_historical_data(year)
+    historical = get_historical_data(11)
     features_df = feature_fn(preseason, historical)
     
     # Predict
