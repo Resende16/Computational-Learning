@@ -15,3 +15,16 @@ class SeasonData:
     series_post: pd.DataFrame
     teams_post: pd.DataFrame
     players: pd.DataFrame
+
+@dataclass
+class ModelResults:
+    """
+    Container for model evaluation results for a given year.
+    """
+    year: int
+    predictions: pd.DataFrame
+    accuracy: float
+    precision: float
+    recall: float
+    f1: float
+    roc_auc: float

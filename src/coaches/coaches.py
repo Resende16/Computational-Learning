@@ -1,0 +1,74 @@
+from .coaches_features import *
+from .coaches_model import *
+from sklearn.linear_model import LogisticRegression, RidgeClassifier
+from sklearn.svm import SVC
+
+#--------- --------- ---------
+# Evaluate the model using different parameters,
+# such as different models and features
+#--------- --------- ---------
+
+def main():
+    models = {
+        #--------- ---------
+        # Best models
+        #--------- ---------
+        'Logistic Regression': LogisticRegression(
+            max_iter=1000, 
+            random_state=42, 
+            class_weight='balanced', 
+            C=0.5
+        ),
+        'Ridge Classifier': RidgeClassifier(
+            alpha=1.0, 
+            class_weight='balanced', 
+            random_state=42
+        ),
+        'Ridge Strong': RidgeClassifier(
+            alpha=5.0,
+            class_weight='balanced', 
+            random_state=42
+        ),
+        'Ridge Lighter': RidgeClassifier(
+            alpha=0.6,
+            class_weight='balanced',
+            andom_state=42
+        ),
+        #--------- ---------
+        # OK models, but more unstable
+        #--------- ---------
+        'SVM_Linear_Stable': SVC(
+            kernel='linear',
+            C=0.8,
+            class_weight='balanced',
+            probability=True,
+            random_state=42,
+            max_iter=10000
+        ),
+        'SVM_Linear_Heavy': SVC(
+            kernel='linear',
+            C=1.5,
+            class_weight='balanced',
+            probability=True,
+            random_state=42,
+            max_iter=10000
+        ),
+    }
+    
+    print("=== EVALUATING MODELS ===")
+    
+    all_results = {}
+    
+    for model_name, model in models.items():
+        print(f"\n=== EVALUATING {model_name} ===")
+
+        results, _ = evaluate_model(model, engineer_features, verbose=True, plot=True)
+        all_results[model_name] = results
+
+    # Generate combined plots
+    generate_plots(all_results, save_to_file=True)
+    
+    print("Evaluation complete.")
+
+if __name__ == "__main__":
+    main()
