@@ -32,54 +32,165 @@ def getCoachAwards(coaches, csv_award):
 
     return coaches
 
+def add_coach_total_experience_prev(coachesDf):
+    """
+    Adiciona ao coachesDf:
+      - coach_total_games_prev: nº total de jogos (won+lost) na carreira até AO ANO ANTERIOR
+      - coach_total_playoff_games_prev: nº total de jogos de playoff (post_wins+post_losses)
+        na carreira até AO ANO ANTERIOR.
 
-# CALCULA  QUANTAS DERROTAS E WIN O COACH TEM ANTES DO YEAR X
+    Conta apenas UM registo por (coachID, year): o stint menor (primeira equipa desse ano),
+    para não sobrevalorizar treinadores com muitas mudanças de equipa no mesmo ano.
+    """
+
+    df = coachesDf.sort_values(['coachID', 'year', 'stint']).copy()
+
+    per_year = (
+        df
+        .drop_duplicates(subset=['coachID', 'year'], keep='first')
+        [['coachID', 'year', 'won', 'lost', 'post_wins', 'post_losses']]
+        .copy()
+    )
+
+    stats_cols = ['won', 'lost', 'post_wins', 'post_losses']
+    per_year[stats_cols] = per_year[stats_cols].apply(pd.to_numeric, errors='coerce').fillna(0)
+
+    per_year = per_year.sort_values(['coachID', 'year'])
+
+    per_year['reg_games'] = per_year['won'] + per_year['lost']
+    per_year['po_games']  = per_year['post_wins'] + per_year['post_losses']
+
+    per_year['coach_total_games_prev'] = (
+        per_year
+        .groupby('coachID')['reg_games']
+        .cumsum()
+        .shift(1)
+    )
+
+    per_year['coach_total_playoff_games_prev'] = (
+        per_year
+        .groupby('coachID')['po_games']
+        .cumsum()
+        .shift(1)
+    )
+
+    per_year[['coach_total_games_prev', 'coach_total_playoff_games_prev']] = (
+        per_year[['coach_total_games_prev', 'coach_total_playoff_games_prev']].fillna(0)
+    )
+
+    # 5) juntar de volta a coachesDf completo (com todos os stints)
+    coachesDf = coachesDf.merge(
+        per_year[['coachID', 'year', 'coach_total_games_prev', 'coach_total_playoff_games_prev']],
+        on=['coachID', 'year'],
+        how='left'
+    )
+
+    return coachesDf
+
+
 def get_past_coach_stats(coaches):
-
     coaches = coaches.sort_values(by=["coachID", "year", "stint"]).copy()
     stats_cols = ['won', 'lost', 'post_wins', 'post_losses']
     history_stats = []
 
     for year in sorted(coaches['year'].unique()):
-
         current_coaches = coaches.loc[coaches['year'] == year, 'coachID'].unique()
 
-        # history of the coach before that year
         coach_history = coaches.query("coachID in @current_coaches and year < @year")
 
-        # Último ano antes do atual para cada treinador
+        if coach_history.empty:
+            continue
+
         last_years = coach_history.groupby('coachID')['year'].max().reset_index()
 
-        # Estatísticas da última época
-        last_stats = coaches.merge(last_years, on=['coachID', 'year'], how='right')
+        last_stats = coach_history.merge(last_years, on=['coachID', 'year'], how='inner')
 
-        # Garantir que os campos são numéricos
         last_stats[stats_cols] = last_stats[stats_cols].apply(pd.to_numeric, errors='coerce')
 
-        # stat sums
         summary = last_stats.groupby('coachID', as_index=False)[stats_cols].sum()
-        summary['year'] = year  
+        summary['year'] = year
 
         history_stats.append(summary)
 
+    if not history_stats:
+        return coaches
+
     history_stats = pd.concat(history_stats, ignore_index=True)
 
-    coaches = coaches.merge(history_stats, on=['coachID', 'year'], how='right', suffixes=('', '_prev'))
-
-    coaches = coaches.dropna(thresh=6).copy()
-    # REMOVE EXTREME NULL VALUES
+    #  histórico ao dataframe original
+    coaches = coaches.merge(history_stats, on=['coachID', 'year'], how='left',
+                            suffixes=('', '_prev'))
 
     rename_map = {
-        'won': 'coach_won_prev_year',
-        'lost': 'coach_lost_prev_year',
-        'post_wins': 'coach_post_wins_prev_year',
-        'post_losses': 'coach_post_losses_prev_year'
+        'won_prev': 'coach_won_prev_year',
+        'lost_prev': 'coach_lost_prev_year',
+        'post_wins_prev': 'coach_post_wins_prev_year',
+        'post_losses_prev': 'coach_post_losses_prev_year'
     }
     coaches.rename(columns=rename_map, inplace=True)
+
     return coaches
+
 def cleanCoach(df: pd.DataFrame) -> pd.DataFrame:
     df = df.drop(columns=['lgID'], axis=1)
     return df
+
+
+
+
+def add_coach_playoff_progress_prev(coachesDf, teamsDf):
+  
+
+    coaches_ext = coachesDf.merge(
+        teamsDf[['tmID', 'year', 'playoff_progress']],
+        on=['tmID', 'year'],
+        how='left'
+    )
+
+    # 2) para cada coachID/year, ficar com o stint máximo (última equipa nesse ano)
+    coaches_last = (
+        coaches_ext
+        .sort_values(['coachID', 'year', 'stint'])
+        .drop_duplicates(subset=['coachID', 'year'], keep='last')
+        [['coachID', 'year', 'playoff_progress']]
+    )
+
+    rows = []
+    for year in sorted(coaches_last['year'].unique()):
+        prev_year = year - 1
+        prev_stats = coaches_last[coaches_last['year'] == prev_year][
+            ['coachID', 'playoff_progress']
+        ].copy()
+
+        if prev_stats.empty:
+            continue
+
+        prev_stats.rename(
+            columns={'playoff_progress': 'coach_playoff_progress_prev_year'},
+            inplace=True
+        )
+        prev_stats['year'] = year
+        rows.append(prev_stats)
+
+    if not rows:
+        coachesDf['coach_playoff_progress_prev_year'] = 0
+        return coachesDf
+
+    history = pd.concat(rows, ignore_index=True)
+
+    coachesDf = coachesDf.merge(
+        history,
+        on=['coachID', 'year'],
+        how='left'
+    )
+
+    coachesDf['coach_playoff_progress_prev_year'] = (
+        coachesDf['coach_playoff_progress_prev_year'].fillna(0)
+    )
+
+    return coachesDf
+
+
 
 
 def setUpCoach(pd_coach,pd_award):

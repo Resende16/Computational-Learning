@@ -2,6 +2,8 @@ import pandas as pd
 
 import numpy as np
 
+from processData.processDataPlayer_team import applyAge
+
 
 
 
@@ -80,6 +82,18 @@ def feature_engineering_teams(df: pd.DataFrame) -> pd.DataFrame:
     df['home_win_pct'] = np.where((df['homeW'] + df['homeL']) > 0, df['homeW'] / (df['homeW'] + df['homeL']), 0)
     df['away_win_pct'] = np.where((df['awayW'] + df['awayL']) > 0, df['awayW'] / (df['awayW'] + df['awayL']), 0)
     df['conf_win_pct'] = np.where((df['confW'] + df['confL']) > 0, df['confW'] / (df['confW'] + df['confL']), 0)
+
+
+    df = df.sort_values(['tmID', 'year'])
+
+    df['win_pct_prev2'] = df.groupby('tmID')['win_pct'].shift(1)
+    df['net_rating_prev2'] = df.groupby('tmID')['net_rating'].shift(1)
+
+    df['win_pct_trend_2y'] = df['win_pct'] - df['win_pct_prev2']
+    df['net_rating_trend_2y'] = df['net_rating'] - df['net_rating_prev2']
+
+    for col in ['win_pct_prev2', 'net_rating_prev2', 'win_pct_trend_2y', 'net_rating_trend_2y']:
+        df[col] = df[col].fillna(0)
 
     # --- Remove redundant raw attributes ---
     redundant_cols = [
@@ -223,6 +237,23 @@ def num_prizes_by_team(teams, team_player):
     
     return teams
 
+
+def add_team_avg_age(teams, players_teams, players):
+    players_teams = applyAge(players_teams, players)
+
+    team_avg_age = (
+        players_teams
+        .groupby(["tmID", "year"])["age"]
+        .mean()
+        .reset_index()
+        .rename(columns={"age": "team_avg_age"})
+    )
+
+    teams = teams.merge(team_avg_age, on=["tmID", "year"], how="left")
+
+    return teams
+
+
 # nota players negativos acabam por afetar negativamente uma equipoa
 """ 
 def getPreseasonPlayerStatsByTeam(preseasonData: PreseasonData):
@@ -255,14 +286,148 @@ def getPlayerStatsByTeam(teams, team_player):
     teams = pd.merge(teams, summed_past_columns, how='left', on=['tmID', 'year'])
     return teams
 
+
+def getPlayerStatsByTeamX(teams, team_player, top_n=7):
+    sum_columns = [
+        'GP', 'GS', 'minutes', 'points', 'oRebounds', 'dRebounds', 'rebounds',
+        'assists', 'steals', 'blocks', 'turnovers', 'PF',
+        'fgAttempted', 'fgMade', 'ftAttempted', 'ftMade',
+        'threeAttempted', 'threeMade', 'dq'
+    ]
+    sum_past_columns = [f'prev_{col}' for col in sum_columns]
+
+    sort_col = 'prev_minutes'
+    if sort_col not in team_player.columns:
+        sort_col = 'minutes' 
+
+    tp_sorted = (
+        team_player
+        .sort_values(['tmID', 'year', sort_col], ascending=[True, True, False])
+    )
+
+    tp_sorted['rank_in_team'] = tp_sorted.groupby(['tmID', 'year']).cumcount() + 1
+    tp_top = tp_sorted[tp_sorted['rank_in_team'] <= top_n].copy()
+
+    summed_past_columns = (
+        tp_top
+        .groupby(['tmID', 'year'])[sum_past_columns]
+        .sum()
+        .reset_index()
+    )
+
+    summed_past_columns.columns = ['tmID', 'year'] + ['sum_' + col for col in sum_past_columns]
+
+    teams = pd.merge(teams, summed_past_columns, how='left', on=['tmID', 'year'])
+
+    return teams
+
+def add_coach_past_stats_to_teams(teamsDf, coachesDf):
+    coach_stats_cols = [
+        'coach_won_prev_year',
+        'coach_lost_prev_year',
+        'coach_post_wins_prev_year',
+        'coach_post_losses_prev_year',
+        'num_prizes',  
+        'coach_playoff_progress_prev_year',
+        'coach_total_games_prev', 'coach_total_playoff_games_prev'
+    ]
+
+    coach_stats_cols = [c for c in coach_stats_cols if c in coachesDf.columns]
+
+    coaches_sorted = coachesDf.sort_values(['year', 'tmID', 'stint'])
+
+    coach_team_year = (
+        coaches_sorted
+        .drop_duplicates(subset=['year', 'tmID'], keep='first')
+        [['year', 'tmID'] + coach_stats_cols]
+    )
+
+    teams_with_coach = teamsDf.merge(
+        coach_team_year,
+        on=['year', 'tmID'],
+        how='left'
+    )
+
+    return teams_with_coach
+
+
+
 def cleanTeams(csv_teams):
     csv_teams = csv_teams.drop(columns=['lgID','divID','seeded','tmTRB','tmDRB','tmORB','opptmORB','opptmDRB','opptmTRB','attend','arena','name','franchID'])
     csv_teams = encode_confID(csv_teams)
     csv_teams = encode_playoff_progress(csv_teams)
     return csv_teams
 
+def add_same_coach_feature(teamsDf, coachesDf):
+    coaches_first = (
+        coachesDf
+        .sort_values(['year', 'tmID', 'stint'])
+        .drop_duplicates(subset=['year', 'tmID'], keep='first')
+        [['year', 'tmID', 'coachID']]
+        .rename(columns={'coachID': 'coachID_first'})
+    )
 
+    teams = teamsDf.merge(
+        coaches_first,
+        on=['year', 'tmID'],
+        how='left'
+    )
 
+    coaches_last_prev = (
+        coachesDf
+        .sort_values(['year', 'tmID', 'stint'])
+        .drop_duplicates(subset=['year', 'tmID'], keep='last')
+        [['year', 'tmID', 'coachID']]
+        .rename(columns={'coachID': 'coachID_last_prev'})
+    )
+
+    coaches_last_prev['year'] = coaches_last_prev['year'] + 1
+
+    teams = teams.merge(
+        coaches_last_prev,
+        on=['year', 'tmID'],
+        how='left'
+    )
+
+ 
+    same = (
+        teams['coachID_last_prev'].isna() |
+        (teams['coachID_first'] == teams['coachID_last_prev'])
+    )
+
+    teams['same_coach_prev_year'] = same.astype(int)
+
+    return teams
+
+def playoff_streak(teamsDf):
+   
+    df = teamsDf.sort_values(['tmID', 'year']).copy()
+
+    streaks = []
+
+    for tm, g in df.groupby('tmID', sort=False):
+        prev_streak = 0
+        prev_made_playoff = 0
+
+        for idx, row in g.iterrows():
+            streaks.append((idx, prev_streak))
+
+            made_playoff = int(row['playoff_progress'] > 0)
+
+            if made_playoff:
+                if prev_made_playoff:
+                    prev_streak += 1
+                else:
+                    prev_streak = 1
+            else:
+                prev_streak = 0
+
+            prev_made_playoff = made_playoff
+
+    idx_list, streak_values = zip(*streaks)
+    df.loc[list(idx_list), 'playoff_streak'] = streak_values
+
+    return df
 
 
 

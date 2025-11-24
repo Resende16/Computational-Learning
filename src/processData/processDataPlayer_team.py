@@ -111,9 +111,11 @@ def getAge(row):
         return None 
 
 
-def applyAge(players_teams,player):
-    players_teams["birthDate"] = players_teams["playerID"].map(player.set_index("playerID")["birthDate"])
-    players_teams['age'] = players_teams.apply(getAge, axis=1)
+def applyAge(players_teams, playerDf):
+    birthdate_map = playerDf.set_index("bioID")["birthDate"]
+
+    players_teams["birthDate"] = players_teams["playerID"].map(birthdate_map)
+    players_teams["age"] = players_teams.apply(getAge, axis=1)
     return players_teams
 
 
