@@ -3,41 +3,6 @@ import numpy as np
 
 
 
-""" # Function to get past player statistics are zero if the player did not play in the previous season
-def getPreseason_past_player_stats(preseasonData: PreseasonData, historicalData: HistoricalData):
-
-
-    previous_columns = [
-        'GP', 'GS', 'minutes', 'points', 'oRebounds', 'dRebounds', 'rebounds',
-        'assists', 'steals', 'blocks', 'turnovers', 'PF', 'fgAttempted', 'fgMade',
-        'ftAttempted', 'ftMade', 'threeAttempted', 'threeMade', 'dq'
-    ]
-
-    year = preseasonData.player_teams['year'].iloc[0]
-
-    players_preseason = preseasonData.player_teams.copy()  # tem ['playerID', 'year', 'tmID', 'lgID', 'stint']
-
-    past_stats = historicalData.players_teams[historicalData.players_teams['year'] < year].copy()
-
-    last_season_per_player = past_stats.groupby('playerID')['year'].max().reset_index()
-    last_season_stats = past_stats.merge(last_season_per_player, on=['playerID', 'year'], how='right')
-    last_year_sum = last_season_stats.groupby('playerID')[previous_columns].sum().reset_index()
-    last_year_sum[previous_columns] = last_year_sum[previous_columns].fillna(0)
-    last_year_sum = last_year_sum.rename(columns={col: f'prev_{col}' for col in previous_columns})
-
-    last_year_sum['year'] = year
-    players_stats_augmented = players_preseason.merge(last_year_sum, on=['playerID', 'year'], how='left')
-    players_stats_augmented = players_stats_augmented.fillna(0)
-
-    preseasonData_augmented = PreseasonData(
-        coaches=preseasonData.coaches,
-        player_teams=players_stats_augmented,
-        teams=preseasonData.teams
-    )
-
-    return preseasonData_augmented
-
- """
 
 
 def get_past_player_stats(players_teams,playersDf):
@@ -119,29 +84,6 @@ def applyAge(players_teams, playerDf):
     return players_teams
 
 
-""" def getPreseason_num_awards_player(preseasonData: PreseasonData, historicalData: HistoricalData):
-
-    players_preseason = preseasonData.player_teams.copy()
-    year = players_preseason['year'].iloc[0]
-
-    awards_hist = historicalData.awards[historicalData.awards['year'] < year].copy()
-    awards_count = awards_hist.groupby(['playerID', 'year']).size().reset_index(name='num_award_last')
-
-    last_award_year = awards_count.groupby('playerID')['year'].max().reset_index()
-    last_award_count = awards_count.merge(last_award_year, on=['playerID', 'year'], how='inner')
-    last_award_count = last_award_count[['playerID', 'num_award_last']]
-
-    players_with_awards = players_preseason.merge(last_award_count, on='playerID', how='left')
-
-    players_with_awards['num_award_last'] = players_with_awards['num_award_last'].fillna(0)
-
-    preseasonData_augmented = PreseasonData(
-        coaches=preseasonData.coaches,
-        player_teams=players_with_awards,
-        teams=preseasonData.teams
-    )
-
-    return preseasonData_augmented """
 
 
 def getNumAwardsPlayer(playersTeamsDf, awardData):

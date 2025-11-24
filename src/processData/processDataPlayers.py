@@ -1,6 +1,69 @@
 import pandas as pd
 import numpy as np
 
+import pandas as pd
+import numpy as np
+from datetime import datetime
+
+def drop_useless_columns(df):
+    print(df.columns)
+    return df.drop(['firstseason', 'lastseason'], axis=1, errors='ignore')
+
+def normalize_pos(pos):
+    pos_map = {'C-F': 'C-F', 'F-C': 'C-F', 'F-G': 'F-G', 'G-F': 'F-G', 'C': 'C', 'F': 'F', 'G': 'G'}
+    if pd.isna(pos) or pos == '':
+        return 'None'
+    if pos in pos_map:
+        return pos_map[pos]
+    return 'None'
+
+def one_hot_position(df, col='pos_norm'):
+    df['C'] = df[col].apply(lambda x: int('C' in x))
+    df['F'] = df[col].apply(lambda x: int('F' in x))
+    df['G'] = df[col].apply(lambda x: int('G' in x))
+    return df
+
+def impute_by_pos_mean(df, col, min_val, max_val, pos_col='pos'):
+    df[col] = pd.to_numeric(df[col], errors='coerce')
+    df.loc[(df[col] < min_val) | (df[col] > max_val), col] = np.nan
+    pos_means = df.groupby(pos_col)[col].mean()
+    def fill_val(row):
+        if pd.isna(row[col]):
+            return pos_means.get(row[pos_col], np.nan)
+        return row[col]
+    
+    df[col] = df.apply(fill_val, axis=1)
+    return df
+
+
+def bool_deathdate(deathdate):
+    return False if pd.isna(deathdate) or deathdate in ['0000-00-00', ''] else True
+
+def impute_numeric(df, col, minimum, maximum):
+    df[col] = pd.to_numeric(df[col], errors='coerce')
+    df.loc[(df[col] < minimum) | (df[col] > maximum), col] = np.nan
+    df[col] = df[col].fillna(df[col].median())
+    return df
+
+
+def clean_players_df(df, current_year=None):
+    if current_year is None:
+        current_year = datetime.today().year
+
+    df = drop_useless_columns(df)
+
+    df['pos'] = df['pos'].apply(normalize_pos)
+
+    df['died'] = df['deathDate'].apply(bool_deathdate)
+
+    df = impute_by_pos_mean(df, 'height', 64, 80)
+    df = impute_by_pos_mean(df, 'weight', 100, 250)
+
+    df['college'] = df['college'].replace('', np.nan).fillna('Unknown')
+
+    return df
+
+
 
 def feature_engineering_players(df: pd.DataFrame) -> pd.DataFrame:
  
@@ -26,6 +89,8 @@ def feature_engineering_players(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def setupPlayers(csv_players, csv_playersTeams, csv_awardsPlayers):
+    
+    csv_players = clean_players_df(csv_players)
 
     df_merge = pd.merge(csv_playersTeams, csv_players, left_on='playerID', right_on='bioID', how='left')
     
@@ -36,11 +101,11 @@ def setupPlayers(csv_players, csv_playersTeams, csv_awardsPlayers):
     df_merge = feature_engineering_players(df_merge)
 
     keep_cols = [
-        'playerID', 'pos', 'firstseason', 'lastseason', 'height', 'weight', 'college',
+        'playerID', 'pos','height', 'weight', 'college',
         'birthDate', 'deathDate', 'tmID', 'year', 'GP', 'GS', 'minutes',
         'points_per_game', 'rebounds_per_game', 'assists_per_game', 'steals_per_game', 'blocks_per_game',
         'turnovers_per_game', 'pf_per_game', 'fg_pct', 'ft_pct', 'three_pct',
-        'efficiency', 'num_awards'
+        'efficiency', 'num_awards','died'
     ]
     df_merge = df_merge[keep_cols]
 
