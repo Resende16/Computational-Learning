@@ -4,6 +4,8 @@ warnings.filterwarnings("ignore")
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import GradientBoostingClassifier
 
 from parser import get_historical_data
 from processData.processAward import cleanAwards
@@ -282,28 +284,48 @@ class AwardModelOptimal:
 
         return X
 
-    def train_and_predict_one(self, award: str, train_years: list[int], test_year: int):
+    def build_model(self, model_type: str):
+    
+        if model_type == "rf":
+            return RandomForestClassifier(
+                n_estimators=300, 
+                max_depth=7,
+                random_state=42
+            )
+
+        if model_type == "lr":
+            return LogisticRegression(
+                max_iter=2000,
+                solver='lbfgs'
+            )
+
+        if model_type == "gb":
+            return GradientBoostingClassifier(
+                n_estimators=300,
+                learning_rate=0.05,
+                max_depth=3
+            )
+
+        raise ValueError("Modelo inválido: usar 'rf', 'lr' ou 'gb'.")
+
+
+    def train_and_predict_one(self, award: str, train_years: list[int], test_year: int, model_type="rf"):
         features = self.feature_selection(award)
         train = self.get_training_data(award, train_years)
         test = self.df[self.df['year'] == test_year].copy()
 
         if award == 'WNBA Finals Most Valuable Player':
             test = self.filter_finals_mvp(test, test_year)
-
         if award == 'Sixth Woman of the Year':
             test = test[test['bench_ratio'] > 0.5]
-
         if award == 'All-Star Game Most Valuable Player':
             test = test[test['minutes_per_game_z'] > 0.0]
-
         if award == 'Kim Perrot Sportsmanship Award':
             med_pf = test['PF'].median()
             med_tov = test['turnovers'].median()
             test = test[(test['PF'] < med_pf) & (test['turnovers'] < med_tov)]
-
         if award == 'Rookie of the Year':
             test = test[test['years_in_league'] == 1]
-
         if 'All-Decade' in award:
             test = test[test['GP_career'] > test['GP_career'].median()]
 
@@ -323,30 +345,134 @@ class AwardModelOptimal:
         X_test = test[avail_feats].fillna(0.0).values
         ids_test = test['playerID'].tolist()
 
-        model = RandomForestClassifier(
-            n_estimators=500,
-            max_depth=7,
-            random_state=42
-        )
+        model = self.build_model(model_type)
         model.fit(X_train, y_train)
 
-        if len(model.classes_) < 2:
-            probs = np.zeros(X_test.shape[0])
-        else:
+        try:
             probs = model.predict_proba(X_test)[:, 1]
-
-        if probs.size == 0 or not ids_test:
-            return None, None, 0.0
+        except:
+            scores = model.decision_function(X_test)
+            probs = (scores - scores.min()) / (scores.max() - scores.min() + 1e-8)
 
         best_idx = int(np.argmax(probs))
         predicted = ids_test[best_idx]
 
-        real_row = self.awards[
-            (self.awards['award'] == award) & (self.awards['year'] == test_year)
-        ]
+        real_row = self.awards[(self.awards['award'] == award) & (self.awards['year'] == test_year)]
         real = real_row['playerID'].iloc[0] if not real_row.empty else None
 
         return predicted, real, 1.0 if predicted == real else 0.0
+
+
+
+    def train_and_predict_top3(self, award: str, train_years: list[int], test_year: int, model_type="rf"):
+        features = self.feature_selection(award)
+        train = self.get_training_data(award, train_years)
+        test = self.df[self.df['year'] == test_year].copy()
+
+        if award == 'WNBA Finals Most Valuable Player':
+            test = self.filter_finals_mvp(test, test_year)
+        if award == 'Sixth Woman of the Year':
+            test = test[test['bench_ratio'] > 0.5]
+        if award == 'All-Star Game Most Valuable Player':
+            test = test[test['minutes_per_game_z'] > 0.0]
+        if award == 'Kim Perrot Sportsmanship Award':
+            med_pf = test['PF'].median()
+            med_tov = test['turnovers'].median()
+            test = test[(test['PF'] < med_pf) & (test['turnovers'] < med_tov)]
+        if award == 'Rookie of the Year':
+            test = test[test['years_in_league'] == 1]
+        if 'All-Decade' in award:
+            test = test[test['GP_career'] > test['GP_career'].median()]
+
+        if train.empty or test.empty:
+            return None, None, []
+
+        avail_feats = [f for f in features if f in train.columns and f in test.columns]
+        if not avail_feats:
+            return None, None, []
+
+        X_train = train[avail_feats].fillna(0.0).values
+        y_train = train['is_winner'].values
+        X_test = test[avail_feats].fillna(0.0).values
+        ids_test = test['playerID'].to_numpy()
+
+        if y_train.sum() == 0 or len(np.unique(y_train)) < 2:
+            return None, None, []
+
+        model = self.build_model(model_type)
+        model.fit(X_train, y_train)
+
+        try:
+            probs = model.predict_proba(X_test)[:, 1]
+        except:
+            scores = model.decision_function(X_test)
+            probs = (scores - scores.min()) / (scores.max() - scores.min() + 1e-8)
+
+        top3_idx = np.argsort(probs)[::-1][:3]
+        top3 = ids_test[top3_idx].tolist()
+
+        real_row = self.awards[(self.awards['award'] == award) & (self.awards['year'] == test_year)]
+        real = real_row['playerID'].iloc[0] if not real_row.empty else None
+
+        return top3, real, real in top3
+
+
+    def evaluate_all_models(self):
+        modelos = {
+            "Random Forest": "rf",
+            "Logistic Regression": "lr",
+            "Gradient Boosting": "gb",
+        }
+
+        for nome, tipo in modelos.items():
+            print(f" AVALIAR MODELO: {nome}")
+
+            total_tests_1 = total_correct_1 = 0
+            total_tests_3 = total_correct_3 = 0
+
+            for award in self.AWARDS:
+                print(f"\n--- {award} ---")
+                acc1 = acc3 = 0
+                N1 = N3 = 0
+
+                for y in range(2, 11):
+                    train_years = list(range(1, y))
+
+                    _, real, ok1 = self.train_and_predict_one(award, train_years, y, tipo)
+                    if real is not None:
+                        acc1 += ok1
+                        N1 += 1
+
+                    _, real, ok3 = self.train_and_predict_top3(award, train_years, y, tipo)
+                    if real is not None:
+                        acc3 += int(ok3)
+                        N3 += 1
+
+                total_tests_1 += N1
+                total_correct_1 += acc1
+                total_tests_3 += N3
+                total_correct_3 += acc3
+
+                if N1 > 0:
+                    print(f"Top-1: {acc1}/{N1}  →  {100*acc1/N1:.1f}%")
+                else:
+                    print("Top-1: sem dados suficientes")
+
+                if N3 > 0:
+                    print(f"Top-3: {acc3}/{N3}  →  {100*acc3/N3:.1f}%")
+                else:
+                    print("Top-3: sem dados suficientes")
+
+            print("\n=== RESULTADOS GLOBAIS ===")
+            if total_tests_1 > 0:
+                print(f"Top-1 Global: {100*total_correct_1/total_tests_1:.1f}%")
+            else:
+                print("Top-1 Global: sem dados suficientes")
+
+            if total_tests_3 > 0:
+                print(f"Top-3 Global: {100*total_correct_3/total_tests_3:.1f}%")
+            else:
+                print("Top-3 Global: sem dados suficientes")
 
 
     def evaluate(self):
@@ -378,6 +504,41 @@ class AwardModelOptimal:
             print("Sem dados suficientes.")
 
 
+    def evaluate_top3(self):
+        print(" AVALIAÇÃO EM TOP-3 (Precision em k com K=3) ")
+
+        total_tests = 0
+        total_correct = 0
+
+        for award in self.AWARDS:
+            print(f"\n--- {award} ---")
+            acc = 0
+            N = 0
+
+            for y in range(2, 11):
+                train_years = list(range(1, y))
+                top3, real, ok = self.train_and_predict_top3(award, train_years, y)
+
+                if real is not None and top3:
+                    print(f"Ano {y}: Top-3 Previsto: {top3} | Real: {real} | {'CORRETO' if ok else 'ERRADO'}")
+                    acc += int(ok)
+                    N += 1
+            
+            total_tests += N
+            total_correct += acc
+
+            if N > 0:
+                print(f"Taxa de acerto TOP-3: {(100*acc/N):.1f}%")
+            else:
+                print("Sem dados")
+
+        if total_tests > 0:
+            print(f"\nTAXA GLOBAL TOP-3: {(100*total_correct/total_tests):.1f}%")
+        else:
+            print("Sem dados suficientes.")
+
+
+
     def predict_year_11(self):
         print("\nPREVISÃO PARA ANO 11:")
         for award in self.AWARDS:
@@ -389,5 +550,7 @@ if __name__ == '__main__':
     hist = get_historical_data(11)
     model = AwardModelOptimal(historical_data=hist)
     model.load_and_engineer()
+    model.evaluate_all_models()
     model.evaluate()
+    model.evaluate_top3() 
     model.predict_year_11()
