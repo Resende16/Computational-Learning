@@ -32,7 +32,7 @@ def main():
         'Ridge Lighter': RidgeClassifier(
             alpha=0.6,
             class_weight='balanced',
-            andom_state=42
+            random_state=42
         ),
         #--------- ---------
         # OK models, but more unstable

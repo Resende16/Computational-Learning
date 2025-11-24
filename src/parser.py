@@ -1,7 +1,6 @@
 import argparse
 import pandas as pd
-
-from data import SeasonData
+from .data import SeasonData
 
 #--------- --------- --------- 
 # Summary of dataset statistics
