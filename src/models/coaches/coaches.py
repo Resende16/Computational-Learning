@@ -9,8 +9,6 @@ from parser import get_preseason_data
 # such as different models and features
 #--------- --------- ---------
 
-
-
 def main():
     models = {
         #--------- ---------

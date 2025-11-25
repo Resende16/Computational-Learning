@@ -1,17 +1,10 @@
 import pandas as pd
-
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
-
 from parser import get_historical_data, get_postseason_data, get_preseason_data
 from data import ModelResults
 from plot import generate_plots
 
-
-
 __all__ = ['evaluate_model', 'generate_plots', 'try_model_on_year_11']
-
-
-
 
 #--------- --------- ---------
 # Get set of teams that changed coaches mid-season
@@ -22,11 +15,6 @@ def _get_teams_with_coach_changes(coaches_df):
 #--------- --------- ---------
 # Train a model for a given year
 #--------- --------- ---------
-
-
-
-
-
 
 def _train_model(model, year, feature_fn):
     train_df = pd.DataFrame()
