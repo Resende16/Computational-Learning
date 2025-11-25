@@ -88,15 +88,15 @@ def runYear11R():
     modelType="XGBoost"
     
     seasonData = get_season_with_preseason(year=11)
-    print("DONE")
-    df_all_features = load_features(seasonData, features=features, testYear=year)
-    print("DONE")
+    
+    seasonData.teams.to_csv(f"features_year_{year}_train_test.csv", index=False)
 
-    df_all_features.to_csv(f"features_year_{year}_train_test.csv", index=False)
+
+    df_all_features = load_features(seasonData, features=features, testYear=year)
     df_train = df_all_features[df_all_features['year'] < year].copy()
     df_test  = df_all_features[df_all_features['year'] == year].copy()
 
     model, scaler, featuresModel = train_and_save_model(df_train,modelType)
     predictions = predict_ranking_by_conference(df_test, model, scaler, featuresModel)
-        
-    print(predictions)
+    cols_to_save = ["year", "tmID", "confID", "prev_rank", "predicted_rank"]
+    predictions[cols_to_save].to_csv(f"predictions_year_{year}.csv", index=False)

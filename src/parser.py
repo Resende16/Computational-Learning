@@ -72,15 +72,12 @@ def export_preseason_tables(year,
 
 
 
-def get_preseason_dataYear11(path_coaches="dataset/year11/coaches.csv",
-                       path_players_teams="dataset/year11/players_teams.csv",
-                        path_teams="dataset/year11/teams.csv",
-                        path_players="dataset/players.csv"):
-    
+def get_preseason_dataYear11(path_coaches="dataset/season-11/coaches.csv",
+                       path_players_teams="dataset/season-11/players_teams.csv",
+                        path_teams="dataset/season-11/teams.csv"):    
     coaches_preseason = pd.read_csv(path_coaches)
     players_teams_preseason = pd.read_csv(path_players_teams)
     teams_preseason = pd.read_csv(path_teams)
-    players = pd.read_csv(path_players)
     return SeasonData(
         awards = pd.DataFrame(),
         coaches = coaches_preseason,
@@ -88,7 +85,7 @@ def get_preseason_dataYear11(path_coaches="dataset/year11/coaches.csv",
         teams = teams_preseason,
         series_post = pd.DataFrame(),
         teams_post = pd.DataFrame(),
-        players = players
+        players = pd.DataFrame()
     )
 
 
@@ -111,9 +108,7 @@ def get_preseason_data(year,
         return get_preseason_dataYear11(
             path_coaches=path_coaches,
             path_players_teams=path_players_teams,
-            path_teams=path_teams,
-            path_players=path_players
-        )
+            path_teams=path_teams       )
     else:
 
         coaches_preseason = (pd.read_csv(path_coaches)
@@ -256,12 +251,7 @@ def get_season_with_preseason(year,
     pre = None
 
     if year == 11:
-        pre = get_preseason_dataYear11(
-            path_coaches=path_coaches,
-            path_players_teams=path_players_teams,
-            path_teams=path_teams,
-            path_players=path_players
-        )
+        pre = get_preseason_dataYear11()
     else:
         pre = get_preseason_data(
             year=year,

@@ -171,8 +171,8 @@ def evaluate_exact_accuracy(df_predicted, df_actual,
             .rename(columns={'rank': 'rank_real', rank_col: 'rank_previsto'})
             .sort_values('rank_real')
         )
-        print(f"\nConferência {conf} - real vs previsto:")
-        print(df_merge)
+        #print(f"\nConferência {conf} - real vs previsto:")
+        #print(df_merge)
 
     overall_accuracy = total_correct / total_teams if total_teams > 0 else 0
     overall_mae = np.mean(abs_errors) if abs_errors else 0

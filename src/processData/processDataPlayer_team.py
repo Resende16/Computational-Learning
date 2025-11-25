@@ -46,6 +46,7 @@ def engineer_player_features(df):
     df = df.drop(columns=[c for c in remove_cols if c in df.columns])
 
     return df
+
 def build_prev_player_features_df(team_player):
     raw_cols = [
         'playerID', 'year', 'GP', 'minutes', 'points', 'oRebounds', 

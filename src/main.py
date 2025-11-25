@@ -10,13 +10,13 @@ pd.set_option('future.no_silent_downcasting', True)
 
 
 def runYear11():
-   #runYear11R()
-   #main2()
+   runYear11R()
+   main2()
    runYear11A()
 
 
 
 if __name__ == "__main__":
-   #runYear11()
-   mainRank()
+   runYear11()
+   #mainRank()
    #notPlotsMain(9,10,features=["ToThepastI","feature_engineering","playestatsteam5","numprizeteam","coachStats","sameCoach","playoffStreak"])
