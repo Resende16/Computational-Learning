@@ -1,7 +1,7 @@
 import pandas as pd
 
 from models.rankModels.loadFeatures import load_features
-from models.rankModels.plots import plot_accuracies_over_years, plot_mae_over_years, plot_rankcorr_over_years
+from models.rankModels.plots import plot_accuracies_over_years, plot_mae_over_years, plot_rankcorr_over_years, summarize_rankcorr, summarize_rankcorr_specific_years
 from models.rankModels.rankModels import evaluate_accuracy_all_years_v2, predict_ranking_by_conference, train_and_save_model
 from parser import get_season_with_preseason
 
@@ -29,6 +29,7 @@ def run_models_and_collect_results(df_teams, feature_sets, model_types,
                 end_year=end_year,
                 features=feature_list,
                 modelType=model_type,
+                curr=True
             )
 
             key = (model_type, feature_name)
@@ -51,12 +52,20 @@ def mainRank():
     df_teams = pd.read_csv("dataset/teams.csv")
 
     feature_sets = [
-        ##["ToThepastI"],
-        #["ToThepastI","feature_engineering","playerStatTeamXEngeener","numprizeteam","coachStats","sameCoach","ageplayer"],
-        ["ToThepastI","feature_engineering","playestatsteam5","numprizeteam","coachStats","sameCoach","ageplayer"],
+        ["ToThepastI"],
+        ["ToThepastI","feature_engineeringAgr","numprizeteam","coachStatsAgr"],# GOTED
+        #["ToThepastI","feature_engineeringAgr","numprizeteam","coachStatsAgr","topPlayerLow"],
+        #["ToThepastI","feature_engineeringAgr","numprizeteam","coachStatsAgr","topPlayerHigh"],
+        ["ToThepastI","feature_engineeringAgr","numprizeteam","coachStatsAgr","topPlayerHighVery"],
+        #["ToThepastI","numprizeteam","coachStatsAgr","topPlayerHighVery","momentumRank"],
+ 
+
+
+        #["ToThepastI","momentumRank","topPlayerHighVery","feature_engineering","numprizeteam","coachStats","sameCoach","ageplayer,playoffStreak"],
+
         #["ToThepastI","feature_engineering","playestatsteam5","numprizeteam","coachStats","sameCoach","ageplayer","playoffStreak"],
     ]
-    model_types = ["XGBoost","ElasticNet"]
+    model_types = ["XGBoost"]
 
     all_acc_results, all_mae_results, all_rankcorr_results = run_models_and_collect_results(
         df_teams=df_teams,
@@ -83,6 +92,13 @@ def mainRank():
         title_prefix="Spearman rank corr",
         out_path="results/resultsRanksCorr.png",
     )
+    summary = summarize_rankcorr(all_rankcorr_results, last_n_years=3)
+    for (model_type, feat_name), vals in summary.items():
+        print(model_type, feat_name, vals)
+    summary_8_9_10 = summarize_rankcorr_specific_years(all_rankcorr_results, years_subset=[8, 9, 10])
+    for key, vals in summary_8_9_10.items():
+        print(key, vals)
+
 
     
 

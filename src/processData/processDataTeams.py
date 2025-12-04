@@ -3,7 +3,25 @@ import pandas as pd
 import numpy as np
 
 from processData.processDataPlayer_team import applyAge
+from processData.processAward import build_prev_award_score
 
+def add_award_score_team_feature(teams_df, roster_df, awards_df):
+    prev_award_score = build_prev_award_score(awards_df)
+    
+    roster = roster_df.merge(prev_award_score,
+                             on=['playerID', 'year'],
+                             how='left')
+    roster['award_score_prev'] = roster['award_score_prev'].fillna(0)
+    
+    team_awards = (roster
+                   .groupby(['tmID', 'year'])['award_score_prev']
+                   .sum()
+                   .reset_index()
+                   .rename(columns={'award_score_prev': 'team_award_score_prev'}))
+    
+    teams_df = teams_df.merge(team_awards, on=['tmID', 'year'], how='left')
+    teams_df['team_award_score_prev'] = teams_df['team_award_score_prev'].fillna(0)
+    return teams_df
 
 
 
@@ -107,53 +125,41 @@ def feature_engineering_teams(df: pd.DataFrame) -> pd.DataFrame:
     df = df.drop(columns=[col for col in redundant_cols if col in df.columns])
 
     return df
-""" 
-def get_last_year_engineered_features(preseasonData: PreseasonData):
-    teams_augmented=feature_engineering_teams(preseasonData.teams)
-    
-    preseasonData_augmented = PreseasonData(
-        coaches=preseasonData.coaches,
-        player_teams=preseasonData.player_teams,  
-        teams=teams_augmented
-    )
-    return preseasonData_augmented
- """
 
-""" 
+def add_rank_momentum_feature(teams_df):
+    df = teams_df.sort_values(['tmID', 'year']).copy()
 
-def get_pass_stats(preseasonData: PreseasonData, historicalData: HistoricalData):
+    momentum_values = []
 
-    year = preseasonData.teams['year'].iloc[0]
-    teams_preseason = preseasonData.teams.copy()
-    teams_hist = historicalData.teams[historicalData.teams['year'] < year].copy()
+    for tmID, group in df.groupby('tmID'):
+        group = group.sort_values('year')
+        prev_rank = None
+        streak = 0
+        for idx, row in group.iterrows():
+            cur_rank = row['rank']
 
-    last_season_per_team = teams_hist.groupby('tmID')['year'].max().reset_index()
-    last_stats = teams_hist.merge(last_season_per_team, on=['tmID', 'year'], how='inner')
+            if prev_rank is None:
+                streak = 0 
+            else:
+              
+                if cur_rank < prev_rank:
+                    streak += 1
+                else:
+                    streak = 0
 
-    cols_to_add = [col for col in last_stats.columns if col not in ['year', 'lgID', 'tmID', 'franchID', 'confID', 'name', 'arena']]
-    last_stats = last_stats[['tmID', 'year'] + cols_to_add]
-    last_stats = last_stats.rename(columns={'year': 'prev_year'})
+            momentum_values.append((idx, streak))
+            prev_rank = cur_rank
 
-
-    teams_augmented = pd.merge(
-        teams_preseason,
-        last_stats,
-        how='left',
-        on='tmID'
-    )
-    
-
-
-    preseasonData_augmented = PreseasonData(
-        coaches=preseasonData.coaches,
-        player_teams=preseasonData.player_teams,  
-        teams=teams_augmented
+    momentum_series = pd.Series(
+        data=[s for _, s in momentum_values],
+        index=[i for i, _ in momentum_values],
+        name='rank_momentum_streak'
     )
 
-    return preseasonData_augmented
+    df['rank_momentum_streak'] = momentum_series
 
- """
-
+    return df
+ 
     
 def encode_confID(df: pd.DataFrame) -> pd.DataFrame:
     df['confID'] = df['confID'].replace({'EA': 0, 'WE': 1})
@@ -189,34 +195,7 @@ def encode_playoff_progress(df: pd.DataFrame) -> pd.DataFrame:
 def getPreviusPlayof(teams):
     teams['playoff_progress_past']=teams.groupby('tmID')['playoff_progress'].shift(1)
     return teams
-""" 
-def num_prizes_by_team_preseason(preseasonData: PreseasonData):
 
-    teams = preseasonData.teams.copy()
-    players = preseasonData.player_teams.copy()
-
-    playerTeams = players.merge(teams, on=['tmID', 'year'], how='left')
-
-    team_prizes = (
-        playerTeams.groupby(['tmID', 'year'])['num_award_last']
-        .sum()
-        .reset_index()
-        .rename(columns={'num_award_last': 'team_num_awards_last'})
-    )
-
-    # Junta ao DataFrame das equipas e preenche com zero onde não houver dados
-    teams_augmented = teams.merge(team_prizes, on=["tmID", "year"], how="left")
-    teams_augmented['team_num_awards_last'] = teams_augmented['team_num_awards_last'].fillna(0)
-
-    # Atualiza o PreseasonData
-    preseasonData_augmented = PreseasonData(
-        coaches=preseasonData.coaches,
-        player_teams=preseasonData.player_teams,
-        teams=teams_augmented
-    )
-
-    return preseasonData_augmented
- """
 
 def num_prizes_by_team(teams, team_player):
    
@@ -255,27 +234,7 @@ def add_team_avg_age(teams, players_teams, players):
 
 
 # nota players negativos acabam por afetar negativamente uma equipoa
-""" 
-def getPreseasonPlayerStatsByTeam(preseasonData: PreseasonData):
 
-    sum_columns = ['GP', 'GS', 'minutes', 'points', 'oRebounds', 'dRebounds',
-                   'rebounds', 'assists', 'steals', 'blocks', 'turnovers', 'PF',
-                   'fgAttempted', 'fgMade', 'ftAttempted', 'ftMade',
-                   'threeAttempted', 'threeMade', 'dq']
-    sum_past_columns = [f'prev_{col}' for col in sum_columns]
-
-    summed_past_columns = preseasonData.player_teams.groupby(['tmID', 'year'])[sum_past_columns].sum().reset_index()
-    summed_past_columns.columns = ['tmID', 'year'] + ['sum_' + col for col in sum_past_columns]
-
-    teams_updated = pd.merge(preseasonData.teams, summed_past_columns, how='left', on=['tmID', 'year'])
-
-    preseasonData_augmented = PreseasonData(
-        coaches=preseasonData.coaches,
-        player_teams=preseasonData.player_teams,
-        teams=teams_updated
-    )
-
-    return preseasonData_augmented """
 
 
 def getPlayerStatsByTeam(teams, team_player):
@@ -465,6 +424,42 @@ def playoff_streak(teamsDf):
 
 
 
+def add_top_player_counts_to_teams(teams_df, player_team_df, top_players_df):
+  
+    roster = player_team_df[['playerID', 'year', 'tmID']].drop_duplicates()
+
+    merged = roster.merge(top_players_df[['playerID', 'year', 'rank_type']],
+                          on=['playerID', 'year'],
+                          how='left')
+
+    merged['is_top_offensive'] = (merged['rank_type'] == 'offensive').astype(int)
+    merged['is_top_defensive'] = (merged['rank_type'] == 'defensive').astype(int)
+
+    team_counts = (merged
+                   .groupby(['tmID', 'year'])
+                   .agg(
+                       num_top_off_players=( 'is_top_offensive', 'sum'),
+                       num_top_def_players=( 'is_top_defensive', 'sum'),
+                   )
+                   .reset_index())
+
+    team_counts = team_counts.rename(columns={
+        'num_top_off_players': f'num_top_off_players_prev',
+        'num_top_def_players': f'num_top_def_players_prev',
+    })
+
+    teams_df = teams_df.merge(team_counts, on=['tmID', 'year'], how='left')
+
+    teams_df[[f'num_top_off_players_prev',
+              f'num_top_def_players_prev']] = teams_df[[
+        f'num_top_off_players_prev',
+        f'num_top_def_players_prev',
+    ]].fillna(0)
+
+    return teams_df
+
+
+
 def setupTeams(csv_teams,csv_teamsPost,csv_player_teams):
 
     # data cleaning
@@ -496,12 +491,6 @@ def setupTeams(csv_teams,csv_teamsPost,csv_player_teams):
     'pts_per_game', 'reb_per_game', 'ast_per_game', 'blk_per_game', 'stl_per_game',
     'win_pct', 'home_win_pct', 'away_win_pct', 'conf_win_pct'
     ] # value that be the mean over the years
-
-
-
-  
-
-
     csv_merge.to_csv("processDataSet/output_teams.csv", index=False)
 if __name__ == "__main__":
     csv_teams = pd.read_csv("./dataset/teams.csv")

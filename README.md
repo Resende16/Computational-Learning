@@ -1,5 +1,8 @@
 # ml-project
-
+# Notas ranks:
+- features mais relacionadas com o ano
+- OU seja mais relacionadas com os players:
+  - De alguma forma tentar percber quem e que foi os melhores players da season passada e ver em que equipa estao- Valorizar se a equipa tiver os melhores players
 
 
 # notas awards

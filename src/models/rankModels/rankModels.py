@@ -206,7 +206,11 @@ def evaluate_accuracy_all_years_v2(
         df_train = df_all_features[df_all_features['year'] < year].copy()
         df_test  = df_all_features[df_all_features['year'] == year].copy()
         if curr:
-            save_rank_correlation(df_train, year, prefix=prefix)
+            if year==10:
+                save_rank_correlation(df_train, year, prefix=prefix)
+
+        if year==10:
+            df_train.to_csv(f"features_year_{year}_train.csv", index=False)
 
         model, scaler, featuresModel = train_and_save_model(df_train, modelType)
         predictions = predict_ranking_by_conference(df_test, model, scaler, featuresModel)

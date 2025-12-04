@@ -2,7 +2,7 @@ import matplotlib
 matplotlib.use("Agg")  
 import matplotlib.pyplot as plt
 import seaborn as sns
-
+import numpy as np
 
 def plot_mae_over_years(all_mae_results,
                         title_prefix="MAE (rank)",
@@ -118,3 +118,44 @@ def plot_rankcorr_over_years(all_rankcorr_results,
     plt.savefig(out_path)
     plt.close()
     print(f"Gráfico rank correlation guardado em: {out_path}")
+
+
+def summarize_rankcorr(all_rankcorr_results, last_n_years=None):
+    """
+    all_rankcorr_results: dict[(model_type, feature_name) -> {year: corr}]
+    last_n_years: se None, só devolve média global; se int, também devolve média nos últimos N anos
+    """
+    summary = {}
+
+    for (model_type, feature_name), year_dict in all_rankcorr_results.items():
+        years = sorted(year_dict.keys())
+        corrs = [year_dict[y] for y in years]
+
+        overall_mean = float(np.mean(corrs)) if corrs else np.nan
+
+        if last_n_years is not None and len(years) > 0:
+            years_last = years[-last_n_years:]
+            corrs_last = [year_dict[y] for y in years_last]
+            last_mean = float(np.mean(corrs_last)) if corrs_last else np.nan
+        else:
+            last_mean = None
+
+        summary[(model_type, feature_name)] = {
+            "overall_mean_corr": overall_mean,
+            f"last_{last_n_years}_years_mean_corr": last_mean,
+        }
+
+    return summary
+
+
+def summarize_rankcorr_specific_years(all_rankcorr_results, years_subset):
+    years_subset = set(years_subset)
+    summary = {}
+
+    for key, year_dict in all_rankcorr_results.items():
+        corrs = [corr for y, corr in year_dict.items() if y in years_subset]
+        mean_corr = float(np.mean(corrs)) if corrs else np.nan
+        summary[key] = {"subset_mean_corr": mean_corr}
+
+    return summary
+

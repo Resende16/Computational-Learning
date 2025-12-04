@@ -1,6 +1,8 @@
 import pandas as pd
 import numpy as np
 
+from processData.processAward import build_prev_award_score
+
 
 
 def engineer_player_features(df):
@@ -172,7 +174,40 @@ def getNumAwardsPlayer(playersTeamsDf, awardData):
     
     return merged_data
 
-def getNumAwardsCoach(coachDataset,teamDataset):
-    pass
+
+def merge_awards_into_player_feats(player_feats_df, awards_df):
+    award_scores = build_prev_award_score(awards_df)
+    df = player_feats_df.merge(award_scores, on=['playerID', 'year'], how='left')
+    df['award_score_prev'] = df['award_score_prev'].fillna(0)
+    return df
 
 
+def get_top_players_by_year(player_feats_df, top_x=5, metric='offensive',
+                            alpha_stats=1.0, beta_awards=1.0):
+    all_top = []
+    for year in sorted(player_feats_df['year'].unique()):
+        data = player_feats_df[player_feats_df['year'] == year].copy()
+        if data.empty:
+            continue
+
+        if metric == 'offensive':
+            stat_score = data['points_per_game'] * data['minutes_per_game']
+        elif metric == 'defensive':
+            stat_score = (data['steals_per_game'] +
+                          data['blocks_per_game'] +
+                          data['dRebounds_per_game']) * data['minutes_per_game']
+        else:
+            raise ValueError("metric must be 'offensive' or 'defensive'")
+
+        data['score'] = alpha_stats * stat_score + beta_awards * data['award_score_prev']
+
+        top_x_players = (data.nlargest(top_x, 'score')[['playerID']]
+                         .reset_index(drop=True))
+        top_x_players['year'] = year
+        top_x_players['rank_type'] = metric
+        all_top.append(top_x_players)
+
+    return pd.concat(all_top, ignore_index=True)
+
+
+   
