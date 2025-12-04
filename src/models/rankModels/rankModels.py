@@ -67,9 +67,6 @@ def train_and_save_model(df, model=None):
         estimators = [
             ('rf', RandomForestRegressor(n_estimators=100, random_state=42)),
             ('xgb', XGBRegressor(n_estimators=100, random_state=42, objective='reg:squarederror')),
-            ('lgbm', LGBMRegressor(n_estimators=100, random_state=42)),
-            ('knn', KNeighborsRegressor()),
-            ('lr', LinearRegression())
         ]
         est = StackingRegressor(estimators=estimators, final_estimator=GradientBoostingRegressor())
     else:
@@ -171,8 +168,9 @@ def evaluate_exact_accuracy(df_predicted, df_actual,
             .rename(columns={'rank': 'rank_real', rank_col: 'rank_previsto'})
             .sort_values('rank_real')
         )
-        #print(f"\nConferência {conf} - real vs previsto:")
-        #print(df_merge)
+        
+        print(f"\nConferência {conf} - real vs previsto:")
+        print(df_merge)
 
     overall_accuracy = total_correct / total_teams if total_teams > 0 else 0
     overall_mae = np.mean(abs_errors) if abs_errors else 0
@@ -180,6 +178,7 @@ def evaluate_exact_accuracy(df_predicted, df_actual,
     return results, overall_accuracy, mae_results, overall_mae
 
 
+from scipy.stats import spearmanr
 
 def evaluate_accuracy_all_years_v2(
     df_teams,
@@ -194,46 +193,59 @@ def evaluate_accuracy_all_years_v2(
     accuracy_by_conf_by_year = {}
     mae_by_conf_by_year = {}
     overall_mae_by_year = {}
+    rankcorr_by_year = {}  # NOVO
+
     feature_name = "+".join(features) if features else "no_features_"
     prefix = feature_name.replace(" ", "_") + "_"
 
-
     for year in range(start_year, end_year + 1):
 
-
         seasonData = get_season_with_preseason(year)
-
         df_all_features = load_features(seasonData, features=features, testYear=year)
-        df_all_features.to_csv(f"features_year_{year}_train_test.csv", index=False)
-
-
 
         df_train = df_all_features[df_all_features['year'] < year].copy()
         df_test  = df_all_features[df_all_features['year'] == year].copy()
         if curr:
             save_rank_correlation(df_train, year, prefix=prefix)
 
-
-        model, scaler, featuresModel = train_and_save_model(df_train,modelType)
+        model, scaler, featuresModel = train_and_save_model(df_train, modelType)
         predictions = predict_ranking_by_conference(df_test, model, scaler, featuresModel)
-        
+
         df_actual = df_teams[df_teams['year'] == year].copy()
         conf_map = {'EA': 0, 'WE': 1}
         df_actual.loc[:, 'confID'] = df_actual['confID'].map(conf_map)
 
-       
-
         accuracy_by_conf, overall_accuracy, mae_by_conf, overall_mae = evaluate_exact_accuracy(
             predictions, df_actual
         )
+
         overall_accuracy_by_year[year] = overall_accuracy
         accuracy_by_conf_by_year[year] = accuracy_by_conf
         overall_mae_by_year[year] = overall_mae
 
-       
-    return overall_accuracy_by_year, accuracy_by_conf_by_year, overall_mae_by_year, mae_by_conf_by_year
+        df_merge = (
+            df_actual[['tmID', 'confID', 'rank']]
+            .merge(
+                predictions[['tmID', 'confID', 'predicted_rank']],
+                on=['tmID', 'confID'],
+                how='inner'
+            )
+            .rename(columns={'rank': 'rank_real', 'predicted_rank': 'rank_previsto'})
+        )
 
+        if len(df_merge) > 1:
+            corr, _ = spearmanr(df_merge['rank_real'], df_merge['rank_previsto'])
+            rankcorr_by_year[year] = corr
+        else:
+            rankcorr_by_year[year] = 0.0
 
+    return (
+        overall_accuracy_by_year,
+        accuracy_by_conf_by_year,
+        overall_mae_by_year,
+        mae_by_conf_by_year,
+        rankcorr_by_year,
+    )
 
 
 

@@ -17,7 +17,7 @@ def plot_mae_over_years(all_mae_results,
         years = sorted(year_dict.keys())
         maes = [year_dict[y] for y in years]
 
-        label = f"{model_type} | {feature_name}"
+        label = f"{model_type} | {i}"
         ls = linestyles[i % len(linestyles)]
         mk = markers[i % len(markers)]
 
@@ -47,7 +47,7 @@ def plot_accuracies_over_years(all_results,
         years = sorted(year_dict.keys())
         accs = [year_dict[y] for y in years]
 
-        label = f"{model_type} | {feature_name}"
+        label = f"{model_type} | {i}"
         ls = linestyles[i % len(linestyles)]
         mk = markers[i % len(markers)]
 
@@ -87,3 +87,34 @@ def save_rank_correlation(df_train, year, prefix=""):
     plt.savefig(png_path)
     plt.close()
 
+
+
+def plot_rankcorr_over_years(all_rankcorr_results,
+                             title_prefix="Rank correlation",
+                             out_path="results/resultsRanksCorr.png"):
+
+    plt.figure(figsize=(10, 6))
+
+    linestyles = ['-', '--', ':']
+    markers = ['o', 's', '^']
+
+    for i, ((model_type, feature_name), year_dict) in enumerate(all_rankcorr_results.items()):
+        years = sorted(year_dict.keys())
+        corrs = [year_dict[y] for y in years]
+
+        label = f"{model_type} | {i}"  # ou usa feature_name se quiseres
+        ls = linestyles[i % len(linestyles)]
+        mk = markers[i % len(markers)]
+
+        plt.plot(years, corrs, linestyle=ls, marker=mk, label=label)
+
+    plt.xlabel("Year")
+    plt.ylabel("Spearman rank correlation")
+    plt.title(f"{title_prefix} by year")
+    plt.ylim(-1.0, 1.0)  # Spearman vai de -1 a 1
+    plt.legend(ncol=2, fontsize="small")
+    plt.grid(True)
+    plt.tight_layout()
+    plt.savefig(out_path)
+    plt.close()
+    print(f"Gráfico rank correlation guardado em: {out_path}")

@@ -6,7 +6,6 @@ import numpy as np
 from datetime import datetime
 
 def drop_useless_columns(df):
-    print(df.columns)
     return df.drop(['firstseason', 'lastseason'], axis=1, errors='ignore')
 
 def normalize_pos(pos):

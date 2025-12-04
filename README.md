@@ -11,3 +11,46 @@ Coasches:
 - coachId,Year,tmdid,lgId,sting
 PlayerTeams
 playerId,Year,tmId
+
+
+
+
+Conferência 0 - real vs previsto:
+  tmID confID  rank_real  rank_previsto
+0  IND      0          1              4
+1  ATL      0          2              7
+2  DET      0          3              1
+3  WAS      0          4              6
+4  CHI      0          5              5
+5  CON      0          6              2
+6  NYL      0          7              3
+
+Conferência 1 - real vs previsto:
+  tmID confID  rank_real  rank_previsto
+0  PHO      1          1              4
+1  SEA      1          2              1
+2  LAS      1          3              2
+3  SAS      1          4              3
+4  MIN      1          5              5
+5  SAC      1          6              6
+
+
+
+Conferência 0 - real vs previsto:
+  tmID confID  rank_real  rank_previsto
+0  IND      0          1              4
+1  ATL      0          2              7
+2  DET      0          3              1
+3  WAS      0          4              6
+4  CHI      0          5              5
+5  CON      0          6              2
+6  NYL      0          7              3
+
+Conferência 1 - real vs previsto:
+  tmID confID  rank_real  rank_previsto
+0  PHO      1          1              4
+1  SEA      1          2              1
+2  LAS      1          3              2
+3  SAS      1          4              5
+4  MIN      1          5              3
+5  SAC      1          6              6

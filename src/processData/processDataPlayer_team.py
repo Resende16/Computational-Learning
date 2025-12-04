@@ -140,7 +140,6 @@ def getAge(row):
         age = 2000 + row['year'] - birth_year
         return age
     else:
-        print(f"Birth date is NaN for playerID: {row['playerID']}, year: {row['year']}")
         return None 
 
 

@@ -231,14 +231,9 @@ def load_features(historicalData:SeasonData,features,testYear):
     teamsDf=historicalData.teams
     
     for feature in features:
-        if feature == "toTheFuture":
-            if testYear is None:
-                raise ValueError("Precisas de passar testYear para usar toTheFuture")
-            teamsDf = apply_toThepast_only_test_year(historicalData, testYear)
+       
         if feature=="ToThepastI":#Acesso ao rank antrior 
             teamsDf=toThepastI(historicalData)
-        if feature=="ToThepast":#Não acesso ao rank anterior
-            teamsDf=toThepast(historicalData)
         if feature=="ageplayer":
             teamsDf=age_feature(teamsDf, historicalData.players_teams, historicalData.players)
         if feature=="playoffStreak":
