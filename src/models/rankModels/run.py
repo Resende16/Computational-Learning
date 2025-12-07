@@ -52,18 +52,12 @@ def mainRank():
     df_teams = pd.read_csv("dataset/teams.csv")
 
     feature_sets = [
-        ["ToThepastI"],
+        #["ToThepastI"],
+        #["toThepastImputa"]
+
         ["ToThepastI","feature_engineeringAgr","numprizeteam","coachStatsAgr"],# GOTED
-        #["ToThepastI","feature_engineeringAgr","numprizeteam","coachStatsAgr","topPlayerLow"],
-        #["ToThepastI","feature_engineeringAgr","numprizeteam","coachStatsAgr","topPlayerHigh"],
-        ["ToThepastI","feature_engineeringAgr","numprizeteam","coachStatsAgr","topPlayerHighVery"],
-        #["ToThepastI","numprizeteam","coachStatsAgr","topPlayerHighVery","momentumRank"],
- 
-
-
-        #["ToThepastI","momentumRank","topPlayerHighVery","feature_engineering","numprizeteam","coachStats","sameCoach","ageplayer,playoffStreak"],
-
-        #["ToThepastI","feature_engineering","playestatsteam5","numprizeteam","coachStats","sameCoach","ageplayer","playoffStreak"],
+        ["ToThepastI","feature_engineeringAgr","numprizeteam","coachStatsAgr","topPlayerHighVery"],# GOTED
+       
     ]
     model_types = ["XGBoost"]
 

@@ -5,6 +5,7 @@ from processData.processCoaches import add_coach_playoff_progress_prev, add_coac
 from processData.processDataPlayer_team import  build_prev_player_features_df, engineer_player_features, get_past_player_stats, get_top_players_by_year,  getNumAwardsPlayer, merge_awards_into_player_feats
 from processData.processDataTeams import add_coach_past_stats_to_teams, add_rank_momentum_feature, add_same_coach_feature, add_team_avg_age, add_top_player_counts_to_teams, cleanTeams, feature_engineering_teams, getPlayerFeatureStatsByTeam, getPlayerStatsByTeam, getPlayerStatsByTeamX, num_prizes_by_team, playoff_streak
 from processData.processDataPlayers import clean_players_df
+from data_imputation.teams_imputation import impute_with_model
 
 def clean_feature(historicalData:SeasonData):
     historicalData.coaches= cleanCoach(historicalData.coaches)
@@ -196,14 +197,16 @@ def toThepastI(historicalData: SeasonData):
 
 
 
-def toThepast(historicalData: SeasonData):
+
+def toThepastImputa(historicalData: SeasonData):
     df = historicalData.teams.copy()
 
-    id_cols = ['tmID', 'confID',]
+    id_cols = ['tmID', 'confID']
     target_cols = ['rank']
 
     df_sorted = df.sort_values(id_cols + ['year']).copy()
 
+    # flag: não há passado
     df_sorted['no_past_data'] = (
         df_sorted
         .groupby(id_cols)['year']
@@ -212,6 +215,12 @@ def toThepast(historicalData: SeasonData):
         .astype(int)
     )
 
+    if 'rank' in df_sorted.columns:
+        df_sorted['prev_rank'] = (
+            df_sorted
+            .groupby(id_cols)['rank']
+            .shift(1)
+        )
 
     feature_cols = [
         col for col in df.columns
@@ -224,56 +233,25 @@ def toThepast(historicalData: SeasonData):
         .shift(1)
     )
 
-    # só colunas numéricas vamos preencher com média/0
-    cols_to_fill = feature_cols 
+    cols_to_fill = feature_cols + ['prev_rank']
     numeric_cols_to_fill = [
         c for c in cols_to_fill
         if pd.api.types.is_numeric_dtype(df_sorted[c])
     ]
 
-    # 1) equipas com pasado: NaN -> 0
     mask_has_past = df_sorted['no_past_data'] == 0
     df_sorted.loc[mask_has_past, numeric_cols_to_fill] = (
         df_sorted.loc[mask_has_past, numeric_cols_to_fill].fillna(0)
     )
 
-    # 2) equipas sem passado: usar média por (year, confID)
-    mask_no_past = df_sorted['no_past_data'] == 1
-    df_tmp = df_sorted.copy()
-
-    df_tmp[numeric_cols_to_fill] = (
-        df_tmp
-        .groupby(['year', 'confID'])[numeric_cols_to_fill]
-        .transform(lambda x: x.fillna(x.mean()))
+    df_sorted = impute_with_model(
+        df_sorted=df_sorted,
+        numeric_cols_to_fill=numeric_cols_to_fill,
+        team_player=historicalData.players_teams,
     )
-
-    df_sorted.loc[mask_no_past, numeric_cols_to_fill] = df_tmp.loc[mask_no_past, numeric_cols_to_fill]
 
     return df_sorted
 
-def apply_toThepast_only_test_year(historicalData: SeasonData, testYear: int):
-    # 1) separar train e test
-    df_all = historicalData.teams.copy()
-    df_test = df_all[df_all['year'] == testYear].copy()
-    df_train = df_all[df_all['year'] != testYear].copy()
-
-    # 2) aplicar toThepast só ao ano de teste
-    #    (usa uma cópia de SeasonData com apenas esse ano)
-    temp = SeasonData(
-        teams=df_test,
-        players=historicalData.players,
-        players_teams=historicalData.players_teams,
-        coaches=historicalData.coaches,
-        awards=historicalData.awards,
-        series_post=historicalData.series_post,
-        teams_post=historicalData.teams_post,
-    )
-    df_test_past = toThepast(temp)
-
-    # 3) voltar a juntar, substituindo o ano de teste
-    df_merged = pd.concat([df_train, df_test_past], ignore_index=True)
-    df_merged = df_merged.sort_values(['year', 'tmID']).reset_index(drop=True)
-    return df_merged
 
 #Feature list["playestatsteam","coachprize","pastcoachstats","numprizeteam","ageplayer"]
 def load_features(historicalData:SeasonData,features,testYear):
@@ -282,7 +260,8 @@ def load_features(historicalData:SeasonData,features,testYear):
     teamsDf=historicalData.teams
     
     for feature in features:
-       
+        if feature=="toThepastImputa":
+            teamsDf=toThepastImputa(historicalData)
         if feature=="ToThepastI":#Acesso ao rank antrior 
             teamsDf=toThepastI(historicalData)
         if feature=="momentumRank":

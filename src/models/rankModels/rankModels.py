@@ -210,6 +210,7 @@ def evaluate_accuracy_all_years_v2(
                 save_rank_correlation(df_train, year, prefix=prefix)
 
         if year==10:
+            df_test.to_csv(f"features_year_{year}_test.csv", index=False)
             df_train.to_csv(f"features_year_{year}_train.csv", index=False)
 
         model, scaler, featuresModel = train_and_save_model(df_train, modelType)
