@@ -54,9 +54,14 @@ def mainRank():
     feature_sets = [
         #["ToThepastI"],
         #["toThepastImputa"]
+        ["momentumRank","numprizeteam","coachStatsAgr","playestatsteam5"],
+        ["momentumRank","numprizeteam","coachStatsAgr","sameCoach","ageplayer","playestatsteam5"],
+        ["momentumRank","numprizeteam","coachStatsAgr","sameCoach","ageplayer","playestatsteam5"],
+        ["topPlayerHighVery","momentumRank","numprizeteam","coachStatsAgr","sameCoach","ageplayer","playestatsteam5"],
+        #["add_program_strength_3y","topPlayerHighVery","momentumRank","numprizeteam","coachStatsAgr","sameCoach","ageplayer","playestatsteam5"],
+        #["get_previus_rank","topPlayerHighVery","momentumRank","numprizeteam","coachStatsAgr","sameCoach","ageplayer","playestatsteam5"],
 
-        ["ToThepastI","feature_engineeringAgr","numprizeteam","coachStatsAgr"],# GOTED
-        ["ToThepastI","feature_engineeringAgr","numprizeteam","coachStatsAgr","topPlayerHighVery"],# GOTED
+   
        
     ]
     model_types = ["XGBoost"]

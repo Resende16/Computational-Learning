@@ -322,8 +322,7 @@ def add_coach_past_stats_to_teams(teamsDf, coachesDf):
         'coach_post_losses_prev_year',
         'num_prizes',  
         'coach_playoff_progress_prev_year',
-        'coach_total_games_prev', 'coach_total_playoff_games_prev'
-    ]
+        'coach_total_games_prev', 'coach_total_playoff_games_prev'    ]
 
     coach_stats_cols = [c for c in coach_stats_cols if c in coachesDf.columns]
 

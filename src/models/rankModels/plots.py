@@ -64,24 +64,24 @@ def plot_accuracies_over_years(all_results,
     print(f"Gráfico guardado em: {out_path}")
 
 
-def save_rank_correlation(df_train, year, prefix=""):
+def save_rank_correlation(df_train, year, prefix="",target='rank'):
     
 
     num_cols = df_train.select_dtypes(include=['int64', 'float64']).columns
 
-    if 'rank' not in num_cols:
-        num_cols = list(num_cols) + ['rank']
+    if target not in num_cols:
+        num_cols = list(num_cols) + [target]
 
     corr = df_train[num_cols].corr()
 
-    corr_rank = corr[['rank']].sort_values('rank', ascending=False)
+    corr_rank = corr[[target]].sort_values(target, ascending=False)
 
     csv_path = f"results/corr/{prefix}corr_rank_year_{year}.csv"
     corr_rank.to_csv(csv_path)
 
     plt.figure(figsize=(6, max(4, len(corr_rank) * 0.25)))
     sns.heatmap(corr_rank, annot=False, cmap="coolwarm", center=0)
-    plt.title(f"Correlation with rank (train < year {year})")
+    plt.title(f"Correlation with {target} (train < year {year})")
     plt.tight_layout()
     png_path = f"results/corr/{prefix}corr_rank_year_{year}.png"
     plt.savefig(png_path)

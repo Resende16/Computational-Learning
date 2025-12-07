@@ -32,6 +32,26 @@ def getCoachAwards(coaches, csv_award):
 
     return coaches
 
+
+def add_coach_tenure_years(coaches: pd.DataFrame) -> pd.DataFrame:
+   
+    df = coaches.sort_values(['coachID', 'tmID', 'year']).copy()
+
+    df['tenure_group'] = (
+        (df['tmID'] != df.groupby('coachID')['tmID'].shift(1)) |
+        (df['year'] != df.groupby(['coachID', 'tmID'])['year'].shift(1) + 1)
+    ).cumsum()
+
+    df['coach_tenure_years'] = (
+        df.groupby(['coachID', 'tmID', 'tenure_group']).cumcount()
+    )
+
+    df['coach_tenure_years'] = df['coach_tenure_years'].astype(int)
+
+    df = df.drop(columns=['tenure_group'])
+    return df
+
+
 def add_coach_total_experience_prev(coachesDf):
     """
     Adiciona ao coachesDf:

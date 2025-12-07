@@ -25,10 +25,10 @@ from models.rankModels.plots import save_rank_correlation
 def train_and_save_model(df, model=None):
     df = df.copy()
     numerical_features = df.select_dtypes(include=['int64', 'float64']).columns.tolist()
-    drop_cols = ['year', 'tmID', 'confID', 'rank']
+    drop_cols = ["win_pct",'year', 'tmID', 'confID', 'rank']
     features = [f for f in numerical_features if f not in drop_cols]
     X = df[features]
-    y = df['rank']
+    y = df['win_pct']
     scaler = StandardScaler()
     X_scaled = scaler.fit_transform(X)
 
@@ -86,20 +86,18 @@ def standandart_prediction(df, df_history, features):
     df_result[features] = df_result[features].fillna(df_history[features].mean())
     return df_result
 
-
 def predict_ranking_by_conference(df_test, model, scaler, features):
     df_test_result = pd.DataFrame()
 
     for conf in df_test['confID'].unique():
         df_conf = df_test[df_test['confID'] == conf].copy()
-        
 
         X_conf = scaler.transform(df_conf[features])
-        df_conf['predicted_rank'] = model.predict(X_conf)
+        df_conf['predicted_rating'] = model.predict(X_conf)
 
         df_conf['predicted_rank'] = (
-            df_conf['predicted_rank']
-            .rank(method='min', ascending=True)
+            df_conf['predicted_rating']
+            .rank(method='min', ascending=False) 
             .astype(int)
         )
 
@@ -110,6 +108,7 @@ def predict_ranking_by_conference(df_test, model, scaler, features):
     ).reset_index(drop=True)
 
     return df_test_result
+
 
 import numpy as np
 
@@ -207,7 +206,7 @@ def evaluate_accuracy_all_years_v2(
         df_test  = df_all_features[df_all_features['year'] == year].copy()
         if curr:
             if year==10:
-                save_rank_correlation(df_train, year, prefix=prefix)
+                save_rank_correlation(df_train, year, prefix=prefix, target='win_pct')
 
         if year==10:
             df_test.to_csv(f"features_year_{year}_test.csv", index=False)
