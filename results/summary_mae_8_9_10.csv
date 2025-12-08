@@ -1,0 +1,3 @@
+model_type,feature_set,subset_mean_mae
+XGBoost,momentumRank+numprizeteam+coachStatsAgr+sameCoach+ageplayer+playestatsteam5,1.597069597069597
+CatBoost,momentumRank+numprizeteam+coachStatsAgr+sameCoach+ageplayer+playestatsteam5,1.4505494505494507

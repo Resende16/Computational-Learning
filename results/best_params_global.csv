@@ -1,0 +1,3 @@
+model_type,feature_set,model__colsample_bytree,model__gamma,model__learning_rate,model__max_depth,model__min_child_weight,model__n_estimators,model__subsample,model__depth,model__iterations,model__l2_leaf_reg
+XGBoost,momentumRank+numprizeteam+coachStatsAgr+sameCoach+ageplayer+playestatsteam5,0.828024468035746,0.04858824688538427,0.10225108400487545,4.0,2.0,403.0,0.8788062963981071,,,
+CatBoost,momentumRank+numprizeteam+coachStatsAgr+sameCoach+ageplayer+playestatsteam5,,,0.04159052145404558,,,,,4.0,626.0,9.351022210595545

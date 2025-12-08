@@ -243,6 +243,10 @@ def load_features(historicalData:SeasonData,features,testYear):
             teamsDf=add_prev_team_strength_index(teamsDf,team_player=historicalData.players_teams)
         if feature=="playestatsteam5":
             teamsDf=playerStatTeamX(teamsDf, historicalData.players_teams, historicalData.players, n_top=5)
+        if feature=="playestatsteam7":
+            teamsDf=playerStatTeamX(teamsDf, historicalData.players_teams, historicalData.players, n_top=7)
+        if feature=="playestatsteam15":
+            teamsDf=playerStatTeamX(teamsDf, historicalData.players_teams, historicalData.players, n_top=15)
         if feature=="numprizeteam":
             teamsDf=num_prize_team(teamsDf, historicalData.players_teams, historicalData.awards)
         if feature=="coachStatsAgr":
