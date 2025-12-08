@@ -2,7 +2,7 @@ import pandas as pd
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
 from parser import get_historical_data, get_postseason_data, get_preseason_data
 from data import ModelResults
-from plot import generate_plots
+from src.awards.plots.plot import generate_plots
 
 __all__ = ['evaluate_model', 'generate_plots', 'try_model_on_year_11']
 

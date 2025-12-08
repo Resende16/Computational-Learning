@@ -12,6 +12,9 @@ from processData.processAward import cleanAwards
 from processData.processDataPlayer_team import get_past_player_stats, getNumAwardsPlayer, applyAge
 from processData.processDataTeams import cleanTeams
 
+import matplotlib.pyplot as plt
+from sklearn.metrics import precision_score, recall_score, f1_score, roc_auc_score
+
 
 class AwardModelOptimal:
 
@@ -475,6 +478,138 @@ class AwardModelOptimal:
                 print("Top-3 Global: sem dados suficientes")
 
 
+    def plot_model_metrics(self):
+        """
+        Gera gráficos de precisão, recall, f1score e roc auc para cada prémio,
+        comparando Random Forest, Logistic Regression e Gradient Boosting
+        ao longo das temporadas.
+        """
+
+        modelos = {
+            "Random Forest": "rf",
+            "Logistic Regression": "lr",
+            "Gradient Boosting": "gb",
+        }
+
+        # Temporadas consideradas
+        seasons = list(range(2, 11))
+
+        # Para cada prémio
+        for award in self.AWARDS:
+            print(f"Gerando gráficos para: {award}")
+
+            # Preparar estrutura dos scores
+            scores = {
+                "Random Forest": {"precision": [], "recall": [], "f1": [], "roc": []},
+                "Logistic Regression": {"precision": [], "recall": [], "f1": [], "roc": []},
+                "Gradient Boosting": {"precision": [], "recall": [], "f1": [], "roc": []},
+            }
+
+            # Para cada modelo
+            for nome_modelo, tipo_modelo in modelos.items():
+
+                # Medir métricas por temporada
+                for test_year in seasons:
+                    train_years = list(range(1, test_year))
+
+                    # Preparar conjuntos treino/teste
+                    features = self.feature_selection(award)
+                    train = self.get_training_data(award, train_years)
+                    test = self.df[self.df['year'] == test_year].copy()
+
+                    # Aplicar filtros especiais
+                    if award == 'WNBA Finals Most Valuable Player':
+                        test = self.filter_finals_mvp(test, test_year)
+                    if award == 'Sixth Woman of the Year':
+                        test = test[test['bench_ratio'] > 0.5]
+                    if award == 'All-Star Game Most Valuable Player':
+                        test = test[test['minutes_per_game_z'] > 0.0]
+                    if award == 'Kim Perrot Sportsmanship Award':
+                        med_pf = test['PF'].median()
+                        med_tov = test['turnovers'].median()
+                        test = test[(test['PF'] < med_pf) & (test['turnovers'] < med_tov)]
+                    if award == 'Rookie of the Year':
+                        test = test[test['years_in_league'] == 1]
+                    if 'All-Decade' in award:
+                        test = test[test['GP_career'] > test['GP_career'].median()]
+
+                    # Validar dados
+                    if train.empty or test.empty:
+                        for m in ["precision", "recall", "f1", "roc"]:
+                            scores[nome_modelo][m].append(0.0)
+                        continue
+
+                    avail_feats = [f for f in features if f in train.columns and f in test.columns]
+                    if not avail_feats:
+                        continue
+
+                    X_train = train[avail_feats].fillna(0.0).values
+                    y_train = train['is_winner'].values
+                    X_test = test[avail_feats].fillna(0.0).values
+                    y_test = test['playerID'].isin(
+                        self.awards[(self.awards['award'] == award) &
+                                    (self.awards['year'] == test_year)]['playerID']
+                    ).astype(int).values
+
+                    if y_train.sum() == 0 or len(set(y_train)) < 2:
+                        for m in ["precision", "recall", "f1", "roc"]:
+                            scores[nome_modelo][m].append(0.0)
+                        continue
+
+                    # Treinar modelo
+                    model = self.build_model(tipo_modelo)
+                    model.fit(X_train, y_train)
+
+                    # Probabilidades
+                    try:
+                        probs = model.predict_proba(X_test)[:, 1]
+                    except:
+                        scores_raw = model.decision_function(X_test)
+                        probs = (scores_raw - scores_raw.min()) / (scores_raw.ptp() + 1e-8)
+
+                    preds = (probs >= 0.5).astype(int)
+
+                    # Calcular métricas
+                    precision = precision_score(y_test, preds, zero_division=0)
+                    recall = recall_score(y_test, preds, zero_division=0)
+                    f1 = f1_score(y_test, preds, zero_division=0)
+
+                    try:
+                        roc = roc_auc_score(y_test, probs)
+                    except:
+                        roc = 0.0
+
+                    # Guardar
+                    scores[nome_modelo]["precision"].append(precision)
+                    scores[nome_modelo]["recall"].append(recall)
+                    scores[nome_modelo]["f1"].append(f1)
+                    scores[nome_modelo]["roc"].append(roc)
+
+            # Criar figura
+            fig, axs = plt.subplots(2, 2, figsize=(12, 10))
+            fig.suptitle(f"Métricas por temporada — {award}", fontsize=16)
+
+            metric_names = ["precision", "recall", "f1", "roc"]
+            metric_titles = ["Precision", "Recall", "F1-Score", "ROC AUC"]
+
+            for ax, metric, title in zip(axs.flatten(), metric_names, metric_titles):
+                for nome_modelo in modelos.keys():
+                    ax.plot(seasons, scores[nome_modelo][metric], marker="o", label=nome_modelo)
+                ax.set_title(title)
+                ax.set_xlabel("Temporada")
+                ax.set_ylabel("Score")
+                ax.grid(True)
+                ax.legend()
+
+            # Guardar PNG
+            safe_name = award.replace(" ", "_").replace("/", "_")
+            plt.tight_layout(rect=[0, 0.03, 1, 0.95])
+            plt.savefig(f"metrics_{safe_name}.png")
+            plt.close()
+
+            print(f"Gráfico salvo: metrics_{safe_name}.png")
+
+
     def evaluate(self):
         total_tests = 0
         total_correct = 0
@@ -553,11 +688,15 @@ def runYear11A():
     model.predict_year_11()
 
 
+
+
+
 if __name__ == '__main__':
     hist = get_historical_data(11)
     model = AwardModelOptimal(historical_data=hist)
     model.load_and_engineer()
     model.evaluate_all_models()
+    model.plot_model_metrics()
     model.evaluate()
     model.evaluate_top3() 
     model.predict_year_11()
