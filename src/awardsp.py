@@ -82,7 +82,6 @@ class AwardsPersonalizedModel:
 
     AWARDS = list(FEATURE_MAP.keys())
 
-    # pesquisa automática de melhor modelo por prémio
     MODEL_CANDIDATES = {
         "lr": lambda: LogisticRegression(
             max_iter=500,
@@ -439,6 +438,8 @@ class AwardsPersonalizedModel:
         best = {}
 
         for award in self.AWARDS:
+            if "All-Decade" in award:
+                continue
             print(f"\n[Seleção de modelo] {award}")
             model_scores = {mt: [] for mt in self.MODEL_CANDIDATES.keys()}
 
@@ -480,6 +481,8 @@ class AwardsPersonalizedModel:
             self.select_best_models()
 
         for award in self.AWARDS:
+            if "All-Decade" in award:
+                continue
             mtype = self.best_model_type_by_award.get(award, "lr")
             print(f"\n=== {award} (modelo: {mtype}) ===")
             metrics_years = []
@@ -510,6 +513,125 @@ class AwardsPersonalizedModel:
             else:
                 print("Sem dados suficientes.")
 
+    def evaluate_all_decade(self):
+        
+        df = self.df.copy()
+        awards = self.awards.copy()
+
+        df_past = df[df["year"] <= 7].copy()
+
+        agg = df_past.groupby("playerID").agg(
+            GP_career=("GP_career", "max"),
+            points_per_game_career=("points_per_game_career", "max"),
+            efficiency_career=("efficiency_career", "max"),
+            num_awards_career=("num_awards_career", "max"),
+        ).reset_index()
+
+        for col in [
+            "GP_career",
+            "points_per_game_career",
+            "efficiency_career",
+            "num_awards_career",
+        ]:
+            agg[f"{col}_z"] = (agg[col] - agg[col].mean()) / (agg[col].std() + 1e-8)
+
+        med_gp = agg["GP_career"].median()
+        cand = agg[agg["GP_career"] >= med_gp].copy()
+
+        feat_cols = [
+            "GP_career_z",
+            "points_per_game_career_z",
+            "efficiency_career_z",
+            "num_awards_career_z",
+        ]
+        X = cand[feat_cols].fillna(0.0).values
+
+        true_all_decade = awards[
+            (awards["award"] == "WNBA All-Decade Team") & (awards["year"] == 7)
+        ]["playerID"].unique()
+        true_all_decade_hm = awards[
+            (awards["award"] == "WNBA All Decade Team Honorable Mention") & (awards["year"] == 7)
+        ]["playerID"].unique()
+
+        y_team = cand["playerID"].isin(true_all_decade).astype(int).values
+        y_hm = cand["playerID"].isin(true_all_decade_hm).astype(int).values
+
+        model_team = HistGradientBoostingClassifier(
+            max_depth=4,
+            learning_rate=0.05,
+            max_iter=300,
+            min_samples_leaf=5,
+            random_state=42,
+        )
+        model_hm = HistGradientBoostingClassifier(
+            max_depth=4,
+            learning_rate=0.05,
+            max_iter=300,
+            min_samples_leaf=5,
+            random_state=42,
+        )
+
+        model_team.fit(X, y_team)
+        model_hm.fit(X, y_hm)
+
+        probs_team = model_team.predict_proba(X)[:, 1]
+        probs_hm = model_hm.predict_proba(X)[:, 1]
+
+        preds_team = (probs_team >= 0.5).astype(int)
+        preds_hm = (probs_hm >= 0.5).astype(int)
+
+        def safe_roc(y_true, p):
+            if len(np.unique(y_true)) < 2:
+                return 0.5
+            return roc_auc_score(y_true, p)
+
+        print("\n=== WNBA All-Decade Team (10 jogadoras) ===")
+        print(f"Precision: {precision_score(y_team, preds_team, zero_division=0):.3f}")
+        print(f"Recall:    {recall_score(y_team, preds_team, zero_division=0):.3f}")
+        print(f"F1-score:  {f1_score(y_team, preds_team, zero_division=0):.3f}")
+        print(f"ROC AUC:   {safe_roc(y_team, probs_team):.3f}")
+
+        print("\n=== WNBA All-Decade Honorable Mention (5 jogadoras) ===")
+        print(f"Precision: {precision_score(y_hm, preds_hm, zero_division=0):.3f}")
+        print(f"Recall:    {recall_score(y_hm, preds_hm, zero_division=0):.3f}")
+        print(f"F1-score:  {f1_score(y_hm, preds_hm, zero_division=0):.3f}")
+        print(f"ROC AUC:   {safe_roc(y_hm, probs_hm):.3f}")
+
+        # avaliação em modo top-k
+        cand_team = cand.copy()
+        cand_team["prob_team"] = probs_team
+        cand_hm = cand.copy()
+        cand_hm["prob_hm"] = probs_hm
+
+        top10_pred = cand_team.sort_values("prob_team", ascending=False).head(10)
+        top5_pred = cand_hm.sort_values("prob_hm", ascending=False).head(5)
+
+        pred_team_ids = set(top10_pred["playerID"])
+        pred_hm_ids = set(top5_pred["playerID"])
+
+        true_team_ids = set(true_all_decade)
+        true_hm_ids = set(true_all_decade_hm)
+
+        inter_team = len(pred_team_ids & true_team_ids)
+        inter_hm = len(pred_hm_ids & true_hm_ids)
+
+        print(f"\nTop-10 previstos vs reais (All-Decade Team): {inter_team}/10 corretos")
+        print(f"Jogadoras previstas (Team): {sorted(list(pred_team_ids))}")
+        print(f"Jogadoras reais (Team):    {sorted(list(true_team_ids))}")
+
+        print(f"\nTop-5 previstos vs reais (Honorable Mention): {inter_hm}/5 corretos")
+        print(f"Jogadoras previstas (HM): {sorted(list(pred_hm_ids))}")
+        print(f"Jogadoras reais (HM):    {sorted(list(true_hm_ids))}")
+
+        # guardar listas para outros métodos (plots e CSV)
+        self._all_decade_candidates = cand
+        self._all_decade_probs_team = probs_team
+        self._all_decade_probs_hm = probs_hm
+        self._all_decade_true_team = true_team_ids
+        self._all_decade_true_hm = true_hm_ids
+
+
+
 
     def predict_year_11(self, output_csv: str = "awards_year11.csv"):
         if not self.best_model_type_by_award:
@@ -522,6 +644,8 @@ class AwardsPersonalizedModel:
         train_years = list(range(1, test_year))
 
         for award in self.AWARDS:
+            if "All-Decade" in award:
+                continue
             mtype = self.best_model_type_by_award.get(award, "lr")
 
             feats = self.FEATURE_MAP[award]
@@ -575,6 +699,19 @@ class AwardsPersonalizedModel:
 
             rows.append({"award": award, "playerID": winner_player})
 
+        self.evaluate_all_decade()  
+        cand = self._all_decade_candidates.copy()
+        cand["prob_team"] = self._all_decade_probs_team
+        cand["prob_hm"] = self._all_decade_probs_hm
+
+        top10_team = cand.sort_values("prob_team", ascending=False).head(10)
+        for pid in top10_team["playerID"]:
+            rows.append({"award": "WNBA All-Decade Team", "playerID": pid})
+
+        top5_hm = cand.sort_values("prob_hm", ascending=False).head(5)
+        for pid in top5_hm["playerID"]:
+            rows.append({"award": "WNBA All Decade Team Honorable Mention", "playerID": pid})
+
         if rows:
             pred_df = pd.DataFrame(rows)
             pred_df.to_csv(output_csv, index=False)
@@ -584,6 +721,9 @@ class AwardsPersonalizedModel:
         
         if not self.best_model_type_by_award:
             self.select_best_models()
+        
+        if "All-Decade" in award:
+            return
 
         model_type = self.best_model_type_by_award.get(award, "lr")
         seasons = []
@@ -649,6 +789,42 @@ class AwardsPersonalizedModel:
         print(f"Gráfico salvo: {fname}")
 
 
+    def plot_all_decade_metrics(self):
+        if not hasattr(self, "_all_decade_candidates"):
+            print("Corre primeiro evaluate_all_decade().")
+            return
+
+        cand = self._all_decade_candidates.copy()
+        cand["prob_team"] = self._all_decade_probs_team
+        cand["is_true_team"] = cand["playerID"].isin(self._all_decade_true_team).astype(int)
+
+        top10 = cand.sort_values("prob_team", ascending=False).head(10)
+
+        plt.figure(figsize=(10, 4))
+        plt.bar(range(1, 11), top10["prob_team"], color=["green" if t == 1 else "gray"
+                                                        for t in top10["is_true_team"]])
+        plt.xticks(range(1, 11), top10["playerID"], rotation=45, ha="right")
+        plt.ylabel("Probabilidade prevista")
+        plt.title("WNBA All-Decade Team — Top-10")
+        plt.tight_layout()
+        plt.savefig("metrics_WNBA_All-Decade_Team_static.png")
+        plt.close()
+
+        # HM
+        cand_hm = self._all_decade_candidates.copy()
+        cand_hm["prob_hm"] = self._all_decade_probs_hm
+        cand_hm["is_true_hm"] = cand_hm["playerID"].isin(self._all_decade_true_hm).astype(int)
+        top5 = cand_hm.sort_values("prob_hm", ascending=False).head(5)
+
+        plt.figure(figsize=(8, 4))
+        plt.bar(range(1, 6), top5["prob_hm"], color=["green" if t == 1 else "gray"
+                                                    for t in top5["is_true_hm"]])
+        plt.xticks(range(1, 6), top5["playerID"], rotation=45, ha="right")
+        plt.ylabel("Probabilidade prevista")
+        plt.title("WNBA All-Decade Honorable Mention — Top-5")
+        plt.tight_layout()
+        plt.savefig("metrics_WNBA_All_Decade_Team_Honorable_Mention_static.png")
+        plt.close()
 
 
 def run_evaluate_all():
@@ -659,8 +835,10 @@ def run_evaluate_all():
     model.evaluate_awards()
     model.predict_year_11()
     for award in model.AWARDS:
-            model.plot_metrics_by_award(award)
-
+        if "All-Decade" in award:
+            continue
+        model.plot_metrics_by_award(award)
+    model.plot_all_decade_metrics()
 
 def runYear11A():
     hist = get_season_with_preseason(10)
