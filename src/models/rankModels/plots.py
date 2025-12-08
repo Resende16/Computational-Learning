@@ -159,3 +159,15 @@ def summarize_rankcorr_specific_years(all_rankcorr_results, years_subset):
 
     return summary
 
+
+
+def summarize_mae_specific_years(all_mae_results, years_subset):
+    years_subset = set(years_subset)
+    summary = {}
+
+    for key, year_dict in all_mae_results.items():
+        maes = [mae for y, mae in year_dict.items() if y in years_subset]
+        mean_mae = float(np.mean(maes)) if maes else np.nan
+        summary[key] = {"subset_mean_mae": mean_mae}
+
+    return summary

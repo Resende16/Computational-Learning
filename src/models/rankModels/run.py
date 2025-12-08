@@ -1,7 +1,7 @@
 import pandas as pd
 
 from models.rankModels.loadFeatures import load_features
-from models.rankModels.plots import plot_accuracies_over_years, plot_mae_over_years, plot_rankcorr_over_years, summarize_rankcorr, summarize_rankcorr_specific_years
+from models.rankModels.plots import plot_accuracies_over_years, plot_mae_over_years, plot_rankcorr_over_years, summarize_mae_specific_years, summarize_rankcorr, summarize_rankcorr_specific_years
 from models.rankModels.rankModels import evaluate_accuracy_all_years_v2, predict_ranking_by_conference, train_and_save_model
 from parser import get_season_with_preseason
 
@@ -52,16 +52,21 @@ def mainRank():
     df_teams = pd.read_csv("dataset/teams.csv")
 
     feature_sets = [
-        #["ToThepastI"],
-        #["toThepastImputa"]
-        ["momentumRank","numprizeteam","coachStatsAgr","playestatsteam5"],
+
+        #["momentumRank","numprizeteam","coachStatsAgr","playestatsteam5"],
         ["momentumRank","numprizeteam","coachStatsAgr","sameCoach","ageplayer","playestatsteam5"],
-        ["momentumRank","numprizeteam","coachStatsAgr","sameCoach","ageplayer","playestatsteam5"],
-        ["topPlayerHighVery","momentumRank","numprizeteam","coachStatsAgr","sameCoach","ageplayer","playestatsteam5"],
+        #["momentumRank_tuned","numprizeteam","coachStatsAgr","sameCoach","ageplayer_tuned","playestatsteam5"],
+        ["feature_engineeringAgr","momentumRank","numprizeteam","coachStatsAgr","sameCoach","ageplayer","playestatsteam5"],
+        ["feature_engineeringAgr","momentumRank_tuned","numprizeteam","coachStatsAgr","sameCoach","ageplayer_tuned","playestatsteam5"]
+
+
+
+
+        #["topPlayerHighVery","momentumRank","numprizeteam","coachStatsAgr","sameCoach","ageplayer","playestatsteam5"],
         #["add_program_strength_3y","topPlayerHighVery","momentumRank","numprizeteam","coachStatsAgr","sameCoach","ageplayer","playestatsteam5"],
         #["get_previus_rank","topPlayerHighVery","momentumRank","numprizeteam","coachStatsAgr","sameCoach","ageplayer","playestatsteam5"],
 
-   
+   #TODO Criar um modelo de previsao baseado em features de jogadores e treinadores
        
     ]
     model_types = ["XGBoost"]
@@ -95,7 +100,10 @@ def mainRank():
     for (model_type, feat_name), vals in summary.items():
         print(model_type, feat_name, vals)
     summary_8_9_10 = summarize_rankcorr_specific_years(all_rankcorr_results, years_subset=[8, 9, 10])
+    summary_mae_8_9_10 = summarize_mae_specific_years(all_mae_results, years_subset=[8, 9, 10])
     for key, vals in summary_8_9_10.items():
+        print(key, vals)
+    for key, vals in summary_mae_8_9_10.items():
         print(key, vals)
 
 

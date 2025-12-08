@@ -5,6 +5,8 @@ import pandas as pd
 import numpy as np
 from datetime import datetime
 
+from data_imputation.player_imputation import fit_height_weight_models, impute_height_weight_with_models
+
 def drop_useless_columns(df):
     return df.drop(['firstseason', 'lastseason'], axis=1, errors='ignore')
 
@@ -44,6 +46,10 @@ def impute_numeric(df, col, minimum, maximum):
     df[col] = df[col].fillna(df[col].median())
     return df
 
+def mark_outliers_as_nan(df, col, min_val, max_val):
+    df[col] = pd.to_numeric(df[col], errors='coerce')   
+    df.loc[(df[col] < min_val) | (df[col] > max_val), col] = np.nan  
+    return df
 
 def clean_players_df(df, current_year=None):
     if current_year is None:
@@ -55,8 +61,19 @@ def clean_players_df(df, current_year=None):
 
     df['died'] = df['deathDate'].apply(bool_deathdate)
 
-    df = impute_by_pos_mean(df, 'height', 64, 80)
-    df = impute_by_pos_mean(df, 'weight', 100, 250)
+    df = mark_outliers_as_nan(df, 'height', 64, 80)
+    df = mark_outliers_as_nan(df, 'weight', 100, 250)
+
+    models = fit_height_weight_models(df, pos_col='pos')
+
+    df = impute_height_weight_with_models(df, models, pos_col='pos')
+
+    df['height'] = df.groupby('pos')['height'].transform(
+        lambda x: x.fillna(x.median())
+    )
+    df['weight'] = df.groupby('pos')['weight'].transform(
+        lambda x: x.fillna(x.median())
+    )
 
     df['college'] = df['college'].replace('', np.nan).fillna('Unknown')
 
@@ -87,35 +104,52 @@ def feature_engineering_players(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def setupPlayers(csv_players, csv_playersTeams, csv_awardsPlayers):
-    
-    csv_players = clean_players_df(csv_players)
-
-    df_merge = pd.merge(csv_playersTeams, csv_players, left_on='playerID', right_on='bioID', how='left')
-    
-    awards_count = csv_awardsPlayers.groupby('playerID').size().reset_index(name='num_awards')
-    df_merge = pd.merge(df_merge, awards_count, on='playerID', how='left')
-    df_merge['num_awards'] = df_merge['num_awards'].fillna(0)
-
-    df_merge = feature_engineering_players(df_merge)
-
-    keep_cols = [
-        'playerID', 'pos','height', 'weight', 'college',
-        'birthDate', 'deathDate', 'tmID', 'year', 'GP', 'GS', 'minutes',
-        'points_per_game', 'rebounds_per_game', 'assists_per_game', 'steals_per_game', 'blocks_per_game',
-        'turnovers_per_game', 'pf_per_game', 'fg_pct', 'ft_pct', 'three_pct',
-        'efficiency', 'num_awards','died'
-    ]
-    df_merge = df_merge[keep_cols]
-
-    df_merge = df_merge.fillna("null")
-
-    df_merge.to_csv("output_players.csv", index=False)
 
 
-csv_players = pd.read_csv("./dataset/players.csv")
-csv_playersTeams = pd.read_csv("./dataset/players_teams.csv")
-csv_awardsPlayers = pd.read_csv("./dataset/awards_players.csv")
+def add_is_new_player_flag(players_df):
+  
+    df = players_df.sort_values(['playerID', 'tmID', 'year']).copy()
 
-setupPlayers(csv_players, csv_playersTeams, csv_awardsPlayers)
+    first_year_in_team = (
+        df.groupby(['playerID', 'tmID'])['year']
+          .transform('min')
+    )
 
+    df['is_new_player'] = (df['year'] == first_year_in_team).astype(int)
+
+    return df
+
+
+def compute_new_players_count(players_df_with_flag):
+    """
+    Recebe o df com is_new_player e devolve um df com
+    tmID, year, new_players_count.
+    """
+    new_counts = (
+        players_df_with_flag
+        .groupby(['tmID', 'year'])['is_new_player']
+        .sum()
+        .rename('new_players_count')
+        .reset_index()
+    )
+    return new_counts
+
+def compute_new_players_and_roster(playersTeamsDf):
+    df = playersTeamsDf.copy()
+
+    if 'is_new_player' not in df.columns:
+        df = add_is_new_player_flag(df)
+
+    df_unique = df.drop_duplicates(subset=['playerID', 'tmID', 'year'])
+
+    agg = (
+        df_unique
+        .groupby(['tmID', 'year'])
+        .agg(
+            newPlayersCount=('is_new_player', 'sum'),
+            roster_size=('playerID', 'nunique')
+        )
+        .reset_index()
+    )
+
+    return agg

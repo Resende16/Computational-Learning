@@ -159,6 +159,43 @@ def add_rank_momentum_feature(teams_df):
     df['rank_momentum_streak'] = momentum_series
 
     return df
+
+
+def add_rank_momentum_featureTuned(teams_df):
+    df = teams_df.sort_values(['tmID', 'year']).copy()
+
+    momentum_values = []
+
+    for tmID, group in df.groupby('tmID'):
+        group = group.sort_values('year')
+        prev_rank = None
+        streak = 0
+        for idx, row in group.iterrows():
+            cur_rank = row['rank']
+
+            if prev_rank is None:
+                streak = 0 
+            else:
+              
+                if cur_rank < prev_rank:
+                    streak += 1
+                else:
+                    streak = 0
+
+            momentum_values.append((idx, streak))
+            prev_rank = cur_rank
+
+    momentum_series = pd.Series(
+        data=[s for _, s in momentum_values],
+        index=[i for i, _ in momentum_values],
+        name='rank_momentum_streak'
+    )
+
+    df['rank_momentum_streak'] = momentum_series
+
+    return df
+
+
  
     
 def encode_confID(df: pd.DataFrame) -> pd.DataFrame:
@@ -229,6 +266,22 @@ def add_team_avg_age(teams, players_teams, players):
     )
 
     teams = teams.merge(team_avg_age, on=["tmID", "year"], how="left")
+
+    return teams
+
+
+def add_team_age_features(teams, players_teams, players):
+    players_teams = applyAge(players_teams, players)
+
+    agg = (
+        players_teams
+        .groupby(["tmID", "year"])["age"]
+        .agg(team_avg_age="mean", team_age_std="std")
+        .reset_index()
+    )
+
+    teams = teams.merge(agg, on=["tmID", "year"], how="left")
+    teams["team_age_std"] = teams["team_age_std"].fillna(0)
 
     return teams
 
@@ -390,9 +443,7 @@ def add_same_coach_feature(teamsDf, coachesDf):
     teams['same_coach_prev_year'] = same.astype(int)
 
     return teams
-
 def playoff_streak(teamsDf):
-   
     df = teamsDf.sort_values(['tmID', 'year']).copy()
 
     streaks = []
@@ -402,8 +453,6 @@ def playoff_streak(teamsDf):
         prev_made_playoff = 0
 
         for idx, row in g.iterrows():
-            streaks.append((idx, prev_streak))
-
             made_playoff = int(row['playoff_progress'] > 0)
 
             if made_playoff:
@@ -416,10 +465,13 @@ def playoff_streak(teamsDf):
 
             prev_made_playoff = made_playoff
 
+            streaks.append((idx, prev_streak))
+
     idx_list, streak_values = zip(*streaks)
     df.loc[list(idx_list), 'playoff_streak'] = streak_values
 
     return df
+
 
 
 
