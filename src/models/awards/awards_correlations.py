@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
-from src.models.awards.awards_model import AwardsPersonalizedModel  # importa a tua classe
+from src.awards_model import AwardsPersonalizedModel  # importa a tua classe
 
 
 def _label_award_for_df(awards_df: pd.DataFrame, award: str, df_year: pd.DataFrame) -> pd.Series:

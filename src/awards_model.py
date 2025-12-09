@@ -793,7 +793,7 @@ class AwardsPersonalizedModel:
 
         rows = []
 
-        print("\nPREVISÕES PARA ANO 11:")
+        print("\nPREVISÕES PARA ANO 11 (Precision in k):")
         test_year = self.df["year"].max()
         train_years = list(range(1, test_year))
 
@@ -838,10 +838,14 @@ class AwardsPersonalizedModel:
                     else:
                         probs = (scores_raw - scores_raw.min()) / (denom + 1e-8)
 
-                idx_max = int(np.argmax(probs))
-                winner_coach = test.iloc[idx_max]["coachID"]
+                top_idx = np.argsort(probs)[::-1][:3]
+                top_coaches = test.iloc[top_idx]["coachID"].tolist()
 
-                print(f"Coach of the Year: previsto vencedor Ano 11 -> {winner_coach}")
+                print("\nCoach of the Year:")
+                for c in top_coaches:
+                    print(c)
+
+                winner_coach = top_coaches[0]
                 rows.append({"award": award, "playerID": winner_coach})
                 continue
 
@@ -892,10 +896,14 @@ class AwardsPersonalizedModel:
                 scores_raw = model.decision_function(X_test)
                 probs = (scores_raw - scores_raw.min()) / (scores_raw.ptp() + 1e-8)
 
-            idx_max = int(np.argmax(probs))
-            winner_player = test.iloc[idx_max]["playerID"]
-            print(f"{award}: previsto vencedor Ano 11 -> {winner_player}")
+            top_idx = np.argsort(probs)[::-1][:3]
+            top_players = test.iloc[top_idx]["playerID"].tolist()
 
+            print(f"\n{award}:")
+            for p in top_players:
+                print(p)
+
+            winner_player = top_players[0]
             rows.append({"award": award, "playerID": winner_player})
 
         self.evaluate_all_decade()  
