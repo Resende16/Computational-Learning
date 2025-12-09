@@ -20,6 +20,14 @@ from sklearn.metrics import (
     accuracy_score
 )
 
+from processData.processCoaches import (
+    cleanCoach,
+    get_past_coach_stats,
+    add_coach_total_experience_prev,
+    getCoachAwards,
+    add_coach_playoff_progress_prev
+)
+
 from parser import get_historical_data, get_season_with_preseason
 from processData.processAward import cleanAwards
 from processData.processDataPlayer_team import (
@@ -77,6 +85,12 @@ class AwardsPersonalizedModel:
         "WNBA All Decade Team Honorable Mention": [
             "GP_career_z", "points_per_game_career_z",
             "efficiency_career_z", "num_awards_career_z"
+        ],
+        "Coach of the Year": [
+            "team_win_pct_z",
+            "team_win_delta_z",
+            "coach_total_games_prev",
+            "team_playoff_progress_z"
         ],
     }
 
@@ -137,6 +151,13 @@ class AwardsPersonalizedModel:
         teams_df = cleanTeams(hist.teams.copy())
         players_teams = hist.players_teams.copy()
         players_raw = hist.players.copy()
+        coaches = hist.coaches.copy()
+
+        coaches = cleanCoach(coaches)
+        coaches = get_past_coach_stats(coaches)
+        coaches = add_coach_total_experience_prev(coaches)
+        coaches = getCoachAwards(coaches, awards)
+        coaches = add_coach_playoff_progress_prev(coaches, teams_df)
 
         players_teams = get_past_player_stats(players_teams, players_raw)
         players_teams = applyAge(players_teams, players_raw)
@@ -227,10 +248,44 @@ class AwardsPersonalizedModel:
             "def_rating",
         ]
 
+        coach_z_cols = [
+            "coach_career_win_pct",
+            "coach_prev_year_win_pct",
+            "coach_years_exp",
+            "coach_total_games_prev"
+        ]
+
         for col in z_cols:
             df[f"{col}_z"] = df.groupby("year")[col].transform(
                 lambda x: (x - x.mean()) / (x.std() + 1e-8)
             )
+
+        for col in coach_z_cols:
+            if col in coaches.columns:
+                coaches[f"{col}_z"] = coaches.groupby("year")[col].transform(
+                    lambda x: (x - x.mean()) / (x.std() + 1e-8)
+                )
+
+        teams_df["team_win_pct"] = np.where(
+            teams_df["GP"] > 0,
+            teams_df["won"] / teams_df["GP"],
+            0.0
+        )
+
+        teams_df["team_win_pct_z"] = teams_df.groupby("year")["team_win_pct"].transform(
+            lambda x: (x - x.mean()) / (x.std() + 1e-8)
+        )
+
+        teams_df["team_win_delta"] = teams_df.groupby("tmID")["team_win_pct"].diff().fillna(0)
+
+        teams_df["team_win_delta_z"] = teams_df.groupby("year")["team_win_delta"].transform(
+            lambda x: (x - x.mean()) / (x.std() + 1e-8)
+        )
+
+        teams_df["team_playoff_progress_z"] = teams_df.groupby("year")["playoff_progress"].transform(
+            lambda x: (x - x.mean()) / (x.std() + 1e-8)
+        )
+
 
         # experiência / idade / disciplina
         min_yr = df.groupby("playerID")["year"].transform("min")
@@ -288,8 +343,22 @@ class AwardsPersonalizedModel:
         ]:
             df[f"{col}_z"] = (df[col] - df[col].mean()) / (df[col].std() + 1e-8)
 
+        coaches_model_df = coaches.merge(
+            teams_df[
+                [
+                    "tmID", "year",
+                    "team_win_pct_z",
+                    "team_win_delta_z",
+                    "team_playoff_progress_z"
+                ]
+            ],
+            on=["tmID", "year"],
+            how="left"
+        )
+
         # guardar
         self.df = df
+        self.df_coaches = coaches_model_df
         self.awards = awards
         self.teams_df = teams_df
 
@@ -300,6 +369,16 @@ class AwardsPersonalizedModel:
             & (self.awards["year"] == df_year["year"].iloc[0])
         ]["playerID"].unique()
         return df_year["playerID"].isin(winners).astype(int)
+    
+
+    def _label_coach_award(self, df_year):
+        winners = self.awards[
+            (self.awards["award"] == "Coach of the Year")
+            & (self.awards["year"] == df_year["year"].iloc[0])
+        ]["playerID"].unique()
+
+        return df_year["coachID"].isin(winners).astype(int)
+
 
     def _apply_award_specific_filters(self, award: str, df_year: pd.DataFrame) -> pd.DataFrame:
         """Aplica filtros lógicos por prémio (rookie, bench, etc.)."""
@@ -433,12 +512,61 @@ class AwardsPersonalizedModel:
         }
 
 
+    def _train_test_coach_award(self, model_type, train_years, test_year):
+
+        feats = self.FEATURE_MAP["Coach of the Year"]
+
+        train = self.df_coaches[self.df_coaches["year"].isin(train_years)].copy()
+        test = self.df_coaches[self.df_coaches["year"] == test_year].copy()
+
+        train["is_winner"] = self._label_coach_award(train)
+        y_test = self._label_coach_award(test)
+
+        avail_feats = [f for f in feats if f in train.columns and f in test.columns]
+
+        if not avail_feats:
+            return None
+
+        X_train = train[avail_feats].fillna(0).values
+        y_train = train["is_winner"].values
+
+        X_test = test[avail_feats].fillna(0).values
+
+        y_test_arr = y_test.values
+
+        model = self._build_model(model_type)
+        model.fit(X_train, y_train)
+
+        try:
+            probs = model.predict_proba(X_test)[:, 1]
+        except Exception:
+            scores_raw = model.decision_function(X_test).astype(float)
+            denom = np.ptp(scores_raw)
+            if denom == 0:
+                probs = np.full_like(scores_raw, 0.5, dtype=float)
+            else:
+                probs = (scores_raw - scores_raw.min()) / (denom + 1e-8)
+
+        preds_bin = (probs >= 0.5).astype(int)
+
+        precision = precision_score(y_test_arr, preds_bin, zero_division=0)
+        recall = recall_score(y_test_arr, preds_bin, zero_division=0)
+        f1 = f1_score(y_test_arr, preds_bin, zero_division=0)
+        roc = roc_auc_score(y_test_arr, probs)
+
+        idx_max = int(np.argmax(probs))
+        top1_coach = test.iloc[idx_max]["coachID"]
+
+        return precision, recall, f1, roc, top1_coach
+
+
+
     def select_best_models(self):
         
         best = {}
 
         for award in self.AWARDS:
-            if "All-Decade" in award:
+            if "All-Decade" in award or "All Decade" in award:
                 continue
             print(f"\n[Seleção de modelo] {award}")
             model_scores = {mt: [] for mt in self.MODEL_CANDIDATES.keys()}
@@ -446,15 +574,26 @@ class AwardsPersonalizedModel:
             for test_year in range(2, 11): 
                 train_years = list(range(1, test_year))
                 for mt in self.MODEL_CANDIDATES.keys():
-                    res = self._train_test_one_split(award, mt, train_years, test_year)
-                    if res is None:
-                        continue
-                    score_composto = (
-                        0.35 * res["f1"] +
-                        0.25 * res["roc"] +
-                        0.40 * res["acc_winner"]
-                    )
-                    model_scores[mt].append(score_composto)
+                    if award == "Coach of the Year":
+                        res = self._train_test_coach_award(mt, train_years, test_year)
+                        if res is None:
+                            continue
+                        score_composto = (
+                            0.35 * res[2] +   
+                            0.25 * res[3]     
+                        )
+                        model_scores[mt].append(score_composto)
+                    else:
+                        res = self._train_test_one_split(award, mt, train_years, test_year)
+                        if res is None:
+                            continue
+                        score_composto = (
+                            0.35 * res["f1"] +
+                            0.25 * res["roc"] +
+                            0.40 * res["acc_winner"]
+                        )
+                        model_scores[mt].append(score_composto)
+
 
             best_type = None
             best_val = -1.0
@@ -481,7 +620,7 @@ class AwardsPersonalizedModel:
             self.select_best_models()
 
         for award in self.AWARDS:
-            if "All-Decade" in award:
+            if "All-Decade" in award or "All Decade" in award:
                 continue
             mtype = self.best_model_type_by_award.get(award, "lr")
             print(f"\n=== {award} (modelo: {mtype}) ===")
@@ -489,16 +628,31 @@ class AwardsPersonalizedModel:
 
             for test_year in range(2, 11):
                 train_years = list(range(1, test_year))
-                res = self._train_test_one_split(award, mtype, train_years, test_year)
-                if res is None:
-                    continue
-                metrics_years.append(res)
-                print(
-                    f"Ano {test_year}: "
-                    f"P={res['precision']:.3f} R={res['recall']:.3f} "
-                    f"F1={res['f1']:.3f} ROC={res['roc']:.3f} "
-                    f"AccWinner={res['acc_winner']:.3f}"
-                )
+
+                if award == "Coach of the Year":
+                    res = self._train_test_coach_award(mtype, train_years, test_year)
+                    if res is None:
+                        continue
+
+                    precision, recall, f1, roc, _ = res
+
+                    print(
+                        f"Ano {test_year}: "
+                        f"P={precision:.3f} R={recall:.3f} "
+                        f"F1={f1:.3f} ROC={roc:.3f}"
+                    )
+
+                else:
+                    res = self._train_test_one_split(award, mtype, train_years, test_year)
+                    if res is None:
+                        continue
+
+                    print(
+                        f"Ano {test_year}: "
+                        f"P={res['precision']:.3f} R={res['recall']:.3f} "
+                        f"F1={res['f1']:.3f} ROC={res['roc']:.3f} "
+                        f"AccWinner={res['acc_winner']:.3f}"
+                    )
 
             if metrics_years:
                 avg = {
@@ -644,8 +798,53 @@ class AwardsPersonalizedModel:
         train_years = list(range(1, test_year))
 
         for award in self.AWARDS:
-            if "All-Decade" in award:
+            if "All-Decade" in award or "All Decade" in award:
                 continue
+
+            if award == "Coach of the Year":
+                mtype = self.best_model_type_by_award.get(award, "lr")
+
+                train = self.df_coaches[self.df_coaches["year"].isin(train_years)].copy()
+                test = self.df_coaches[self.df_coaches["year"] == test_year].copy()
+
+                train["is_winner"] = self._label_coach_award(train)
+
+                if train["is_winner"].sum() == 0:
+                    print("Coach of the Year: não foi possível treinar (sem positivos).")
+                    continue
+
+                feats = self.FEATURE_MAP["Coach of the Year"]
+                avail_feats = [f for f in feats if f in train.columns and f in test.columns]
+
+                if not avail_feats:
+                    print("Coach of the Year: sem features disponíveis.")
+                    continue
+
+                X_train = train[avail_feats].fillna(0).values
+                y_train = train["is_winner"].values
+                X_test = test[avail_feats].fillna(0).values
+
+
+                model = self._build_model(mtype)
+                model.fit(X_train, y_train)
+
+                try:
+                    probs = model.predict_proba(X_test)[:, 1]
+                except Exception:
+                    scores_raw = model.decision_function(X_test)
+                    denom = np.ptp(scores_raw)
+                    if denom == 0:
+                        probs = np.full_like(scores_raw, 0.5, dtype=float)
+                    else:
+                        probs = (scores_raw - scores_raw.min()) / (denom + 1e-8)
+
+                idx_max = int(np.argmax(probs))
+                winner_coach = test.iloc[idx_max]["coachID"]
+
+                print(f"Coach of the Year: previsto vencedor Ano 11 -> {winner_coach}")
+                rows.append({"award": award, "playerID": winner_coach})
+                continue
+
             mtype = self.best_model_type_by_award.get(award, "lr")
 
             feats = self.FEATURE_MAP[award]
@@ -722,8 +921,52 @@ class AwardsPersonalizedModel:
         if not self.best_model_type_by_award:
             self.select_best_models()
         
-        if "All-Decade" in award:
+        if "All-Decade" in award or "All Decade" in award:
             return
+        
+        if award == "Coach of the Year":
+            model_type = self.best_model_type_by_award.get(award, "lr")
+
+            seasons, precisions, recalls, f1s, rocs = [], [], [], [], []
+
+            for test_year in range(2, 11):
+                train_years = list(range(1, test_year))
+                res = self._train_test_coach_award(model_type, train_years, test_year)
+                if res is None:
+                    continue
+
+                precision, recall, f1, roc, _ = res
+                seasons.append(test_year)
+                precisions.append(precision)
+                recalls.append(recall)
+                f1s.append(f1)
+                rocs.append(roc)
+
+            if not seasons:
+                print("Sem dados para plotar Coach of the Year.")
+                return
+
+            fig, axs = plt.subplots(2, 2, figsize=(10, 8))
+            fig.suptitle("Métricas por temporada — Coach of the Year")
+
+            axs[0,0].plot(seasons, precisions, marker="o")
+            axs[0,0].set_title("Precision")
+
+            axs[0,1].plot(seasons, recalls, marker="o")
+            axs[0,1].set_title("Recall")
+
+            axs[1,0].plot(seasons, f1s, marker="o")
+            axs[1,0].set_title("F1")
+
+            axs[1,1].plot(seasons, rocs, marker="o")
+            axs[1,1].set_title("ROC AUC")
+
+            plt.tight_layout()
+            plt.savefig("metrics_Coach_of_the_Year.png")
+            plt.close()
+            print("Gráfico salvo: metrics_Coach_of_the_Year.png")
+            return
+
 
         model_type = self.best_model_type_by_award.get(award, "lr")
         seasons = []
