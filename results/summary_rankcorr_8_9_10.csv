@@ -1,3 +1,2 @@
 model_type,feature_set,subset_mean_corr
-XGBoost,momentumRank+numprizeteam+coachStatsAgr+sameCoach+ageplayer+playestatsteam5,0.445830007980846
-CatBoost,momentumRank+numprizeteam+coachStatsAgr+sameCoach+ageplayer+playestatsteam5,0.47346368715083803
+XGBoost,topPlayerHighVery+feature_engineeringAgr+playestatsteam5+sameCoach+ageplayer+add_returning_usage_feature+weighted_win_pct,0.5228784251130619

@@ -53,15 +53,7 @@ def add_coach_tenure_years(coaches: pd.DataFrame) -> pd.DataFrame:
 
 
 def add_coach_total_experience_prev(coachesDf):
-    """
-    Adiciona ao coachesDf:
-      - coach_total_games_prev: nº total de jogos (won+lost) na carreira até AO ANO ANTERIOR
-      - coach_total_playoff_games_prev: nº total de jogos de playoff (post_wins+post_losses)
-        na carreira até AO ANO ANTERIOR.
-
-    Conta apenas UM registo por (coachID, year): o stint menor (primeira equipa desse ano),
-    para não sobrevalorizar treinadores com muitas mudanças de equipa no mesmo ano.
-    """
+   
 
     df = coachesDf.sort_values(['coachID', 'year', 'stint']).copy()
 
@@ -98,7 +90,6 @@ def add_coach_total_experience_prev(coachesDf):
         per_year[['coach_total_games_prev', 'coach_total_playoff_games_prev']].fillna(0)
     )
 
-    # 5) juntar de volta a coachesDf completo (com todos os stints)
     coachesDf = coachesDf.merge(
         per_year[['coachID', 'year', 'coach_total_games_prev', 'coach_total_playoff_games_prev']],
         on=['coachID', 'year'],
@@ -137,7 +128,6 @@ def get_past_coach_stats(coaches):
 
     history_stats = pd.concat(history_stats, ignore_index=True)
 
-    #  histórico ao dataframe original
     coaches = coaches.merge(history_stats, on=['coachID', 'year'], how='left',
                             suffixes=('', '_prev'))
 
@@ -157,7 +147,6 @@ def cleanCoach(df: pd.DataFrame) -> pd.DataFrame:
 
 
 
-
 def add_coach_playoff_progress_prev(coachesDf, teamsDf):
   
 
@@ -167,7 +156,6 @@ def add_coach_playoff_progress_prev(coachesDf, teamsDf):
         how='left'
     )
 
-    # 2) para cada coachID/year, ficar com o stint máximo (última equipa nesse ano)
     coaches_last = (
         coaches_ext
         .sort_values(['coachID', 'year', 'stint'])
@@ -226,8 +214,3 @@ csv_awards = pd.read_csv("./dataset/awards_players.csv")
 setUpCoach(csv_coach,csv_awards)
 
 
-
-## TODO ADICIONAR TODAS AS ALTERAÇOES A COUCH
-## TODO ADICIONAR NUMERO TOTAL DE PREMIO PARA cada equipa
-## TODO add to the table teams the number of prizes the coach has
-#TODO number of victories and defeats of coach in previous year

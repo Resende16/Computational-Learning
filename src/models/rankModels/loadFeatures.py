@@ -1,30 +1,41 @@
 import pandas as pd
-from data import  SeasonData
+from data import SeasonData
 from processData.processAward import cleanAwards
 from processData.processCoaches import add_coach_playoff_progress_prev, add_coach_tenure_years, add_coach_total_experience_prev, cleanCoach, get_past_coach_stats, getCoachAwards
-from processData.processDataPlayer_team import   build_prev_player_features_df, engineer_player_features, get_past_player_stats, get_top_players_by_year,  getNumAwardsPlayer, merge_awards_into_player_feats
-from processData.processDataTeams import add_coach_past_stats_to_teams, add_rank_momentum_feature, add_rank_momentum_featureTuned, add_same_coach_feature, add_team_age_features, add_team_avg_age, add_top_player_counts_to_teams, cleanTeams, feature_engineering_teams, getPlayerFeatureStatsByTeam, getPlayerStatsByTeam, getPlayerStatsByTeamX, num_prizes_by_team, playoff_streak
-from processData.processDataPlayers import  clean_players_df, compute_new_players_and_roster, compute_new_players_count
-from data_imputation.teams_imputation import impute_with_model
+from processData.processDataPlayer_team import  build_prev_player_features_df, get_past_player_stats, get_top_players_by_year,  getNumAwardsPlayer, merge_awards_into_player_feats
+from processData.processDataTeams import add_coach_past_stats_to_teams, add_rank_momentum_feature, add_rank_momentum_featureTuned, add_same_coach_feature, add_team_age_features, add_team_avg_age, add_top_player_counts_to_teams, cleanTeams, feature_engineering_teams, getPlayerFeatureStatsByTeam, getPlayerStatsByTeam, getPlayerStatsByTeamX, num_prizes_by_team, prev_team_strength_index, returning_usage_feature, weighted_win_pct
+from processData.processDataPlayers import clean_players_df, compute_new_players_and_roster
+import numpy as np
 
-def clean_feature(historicalData:SeasonData):
+
+def clean_feature(historicalData: SeasonData):
     historicalData.coaches = cleanCoach(historicalData.coaches)
-    historicalData.teams   = cleanTeams(historicalData.teams)
-    historicalData.awards  = cleanAwards(historicalData.awards)
+    historicalData.teams = cleanTeams(historicalData.teams)
+    historicalData.awards = cleanAwards(historicalData.awards)
     historicalData.players = clean_players_df(historicalData.players)
-    historicalData.teams   = feature_engineering_teams(historicalData.teams)
+    historicalData.teams = feature_engineering_teams(historicalData.teams)
     return historicalData
 
 
 def feature_engineeringX(teamsDf):
-    teamsDf=feature_engineering_teams(teamsDf)
+    teamsDf = feature_engineering_teams(teamsDf)
 
     return teamsDf
 
-def add_prev_team_strength_index(df, team_player):
-    df = df.copy()
 
-    df['team_strength_index_tmp'] = (
+def add_weighted_win_pct(df: pd.DataFrame,
+                         team_player: pd.DataFrame,
+                         w1=0.60, w2=0.30, w3=0.10) -> pd.DataFrame:
+    return weighted_win_pct(df, team_player, w1=w1, w2=w2, w3=w3)
+
+
+def add_prev_team_strength_index(df, team_player):
+    return prev_team_strength_index(df, team_player)
+
+
+def build_single_season_strength_index(teamsDf: pd.DataFrame) -> pd.DataFrame:
+    df = teamsDf.copy()
+    df['season_strength_index'] = (
         0.4 * df['net_rating'] +
         0.3 * df['point_diff'] +
         0.4 * df['win_pct'] +
@@ -33,38 +44,17 @@ def add_prev_team_strength_index(df, team_player):
         0.1 * df['reb_margin'] +
         0.2 * df['playoff_progress']
     )
-
-    df = df.sort_values(['tmID', 'year']).copy()
-    df['no_past_data'] = (
-        df.groupby('tmID')['year']
-          .shift(1)
-          .isna()
-          .astype(int)
-    )
-
-    df['prev_team_strength_index'] = (
-        df.groupby('tmID')['team_strength_index_tmp'].shift(1)
-    )
-
-    mask_has_past = df['no_past_data'] == 0
-    df.loc[mask_has_past, 'prev_team_strength_index'] = (
-        df.loc[mask_has_past, 'prev_team_strength_index'].fillna(0)
-    )
-
-    numeric_cols_to_fill = ['prev_team_strength_index']
-
-    df = impute_with_model(
-        df_sorted=df,
-        numeric_cols_to_fill=numeric_cols_to_fill,
-        team_player=team_player
-    )
-
-    df = df.drop(columns=['team_strength_index_tmp'])
-
     return df
 
 
 
+def add_returning_usage_feature(
+    teamsDf: pd.DataFrame,
+    playersTeamsDf: pd.DataFrame,
+    playersDf: pd.DataFrame
+) -> pd.DataFrame:
+    teamsDf = returning_usage_feature(teamsDf, playersTeamsDf, playersDf)
+    return teamsDf
 
 
 def add_coach_award_index(df):
@@ -74,39 +64,43 @@ def add_coach_award_index(df):
         0.3 * df['coach_post_wins_prev_year'] -
         0.2 * df['coach_post_losses_prev_year'] +
         0.2 * df['coach_won_prev_year'] +
-        0.2 * df['team_num_awards_last']     )
+        0.2 * df['team_num_awards_last'])
     return df
 
-    
 
 def feature_engineering(teamsDf):
-    teamsDf=feature_engineering_teams(teamsDf)
+    teamsDf = feature_engineering_teams(teamsDf)
 
     return teamsDf
 
-    
-def playerStatTeam(teamsDf, playersTeamsDf,playersDf,test=False):
-   
-    playersTeamsDf = get_past_player_stats(playersTeamsDf,playersDf)
 
-    teamsDf=getPlayerStatsByTeam(teamsDf, playersTeamsDf)
-    
+def playerStatTeam(teamsDf, playersTeamsDf, playersDf, test=False):
+
+    playersTeamsDf = get_past_player_stats(playersTeamsDf, playersDf)
+
+    teamsDf = getPlayerStatsByTeam(teamsDf, playersTeamsDf)
+
     return teamsDf
-def playerTopX(teamsDf, playersTeamsDf,playersDf,awardsDf,n_top=7):
+
+
+def playerTopX(teamsDf, playersTeamsDf, playersDf, awardsDf, n_top=7):
     player_feats = build_prev_player_features_df(playersTeamsDf)
     player_feats = merge_awards_into_player_feats(player_feats, awardsDf)
 
     top_off = get_top_players_by_year(player_feats, top_x=n_top, metric='offensive',
-                                    alpha_stats=1.0, beta_awards=1.0)
+                                      alpha_stats=1.0, beta_awards=1.0)
     top_def = get_top_players_by_year(player_feats, top_x=n_top, metric='defensive',
-                                    alpha_stats=1.0, beta_awards=1.0)
+                                      alpha_stats=1.0, beta_awards=1.0)
 
     top_players = pd.concat([top_off, top_def], ignore_index=True)
 
-    teamsDf = add_top_player_counts_to_teams(teamsDf, playersTeamsDf, top_players)
+    teamsDf = add_top_player_counts_to_teams(
+        teamsDf, playersTeamsDf, top_players)
     return teamsDf
 
+
 def add_new_players_ratio(teamsDf, playersTeamsDf):
+
     agg = compute_new_players_and_roster(playersTeamsDf)
 
     teams = teamsDf.merge(agg, on=['tmID', 'year'], how='left')
@@ -122,29 +116,30 @@ def add_new_players_ratio(teamsDf, playersTeamsDf):
 
     return teams
 
-def playerStatTeamXEngeener(teamsDf, playersTeamsDf,playersDf,n_top=7):
-    
+
+def playerStatTeamXEngeener(teamsDf, playersTeamsDf, playersDf, n_top=7):
+
     dfPlayerTeam = build_prev_player_features_df(playersTeamsDf)
     teamsDf = getPlayerFeatureStatsByTeam(teamsDf, dfPlayerTeam, top_n=n_top)
     return teamsDf
 
-def playerStatTeamX(teamsDf, playersTeamsDf,playersDf,test=False,n_top=7):
-   
-    playersTeamsDf = get_past_player_stats(playersTeamsDf,playersDf)
 
-    teamsDf=getPlayerStatsByTeamX(teamsDf, playersTeamsDf,n_top)
-    
+def playerStatTeamX(teamsDf, playersTeamsDf, playersDf, test=False, n_top=7):
+
+    playersTeamsDf = get_past_player_stats(playersTeamsDf, playersDf)
+
+    teamsDf = getPlayerStatsByTeamX(teamsDf, playersTeamsDf, n_top)
+
     return teamsDf
-
-
 
 
 def add_ranking_momentum_feature(teamsDf):
-    teamsDf=add_rank_momentum_feature(teamsDf)
+    teamsDf = add_rank_momentum_feature(teamsDf)
     return teamsDf
 
+
 def dropTeamStats(teamsDf: pd.DataFrame) -> pd.DataFrame:
-   
+
     teamsDf = teamsDf.copy()
 
     team_stat_cols = [
@@ -170,7 +165,7 @@ def dropTeamStats(teamsDf: pd.DataFrame) -> pd.DataFrame:
         'o_fgm', 'o_fga', 'o_ftm', 'o_fta', 'o_3pm', 'o_3pa',
         'o_oreb', 'o_dreb', 'o_reb', 'o_asts', 'o_pf', 'o_stl', 'o_to', 'o_blk', 'o_pts',
         'd_fgm', 'd_fga', 'd_ftm', 'd_fta', 'd_3pm', 'd_3pa',
-        'd_oreb', 'd_dreb', 'd_reb', 'd_asts', 'd_pf', 'd_stl', 'd_to', 'd_blk', 'd_pts','GP',
+        'd_oreb', 'd_dreb', 'd_reb', 'd_asts', 'd_pf', 'd_stl', 'd_to', 'd_blk', 'd_pts', 'GP',
     ]
 
     cols_to_drop = [c for c in team_stat_cols if c in teamsDf.columns]
@@ -184,32 +179,31 @@ def get_past_coach_stats_feature(teamsDf, coachesDf, awardsDf):
     coachesDf = getCoachAwards(coachesDf, awardsDf)
     coachesDf = add_coach_playoff_progress_prev(coachesDf, teamsDf)
     coachesDf = add_coach_total_experience_prev(coachesDf)
-    teamsDf  = add_coach_past_stats_to_teams(teamsDf, coachesDf)
+    teamsDf = add_coach_past_stats_to_teams(teamsDf, coachesDf)
     return teamsDf
 
-    
-def num_prize_team(teamsDf, playersTeamsDf,awardsDf):
-    playersTeamsDf=getNumAwardsPlayer(playersTeamsDf, awardsDf)
-    teamsDf=num_prizes_by_team(teamsDf, playersTeamsDf)
+
+def num_prize_team(teamsDf, playersTeamsDf, awardsDf):
+    playersTeamsDf = getNumAwardsPlayer(playersTeamsDf, awardsDf)
+    teamsDf = num_prizes_by_team(teamsDf, playersTeamsDf)
     return teamsDf
-    
+
+
 def age_feature(teamsDf, playersTeamsDf, playersDf):
-   teamsDf=add_team_avg_age(teamsDf, playersTeamsDf, playersDf)
-   return teamsDf
+    teamsDf = add_team_avg_age(teamsDf, playersTeamsDf, playersDf)
+    return teamsDf
+
 
 def age_feature_tuned(teamsDf, playersTeamsDf, playersDf):
-    teamsDf=add_team_age_features(teamsDf, playersTeamsDf, playersDf)
-    teamsDf=add_team_avg_age(teamsDf, playersTeamsDf, playersDf)
+    teamsDf = add_team_age_features(teamsDf, playersTeamsDf, playersDf)
+    teamsDf = add_team_avg_age(teamsDf, playersTeamsDf, playersDf)
 
     return teamsDf
-
 
 
 def sameCoachFeature(teamsDf, coachesDf):
-    teamsDf=add_same_coach_feature(teamsDf, coachesDf)
+    teamsDf = add_same_coach_feature(teamsDf, coachesDf)
     return teamsDf
-
-
 
 
 def get_past_coach_stats_feature2(teamsDf, coachesDf, awardsDf):
@@ -217,53 +211,63 @@ def get_past_coach_stats_feature2(teamsDf, coachesDf, awardsDf):
     coachesDf = getCoachAwards(coachesDf, awardsDf)
     coachesDf = add_coach_playoff_progress_prev(coachesDf, teamsDf)
     coachesDf = add_coach_total_experience_prev(coachesDf)
-    coachesDf = add_coach_tenure_years(coachesDf)  
+    coachesDf = add_coach_tenure_years(coachesDf)
     teamsDf = add_coach_past_stats_to_teams(teamsDf, coachesDf)
     return teamsDf
 
 
+def load_features(historicalData: SeasonData, features, testYear):
+    historicalData = clean_feature(historicalData)
 
-
-#Feature list["playestatsteam","coachprize","pastcoachstats","numprizeteam","ageplayer"]
-def load_features(historicalData:SeasonData,features,testYear):
-    historicalData=clean_feature(historicalData)
-
-    teamsDf=historicalData.teams
-    teams_stats=False
+    teamsDf = historicalData.teams
+    teams_stats = False
     for feature in features:
-        if feature=="newPlayersCount":
-            teamsDf=add_new_players_ratio(teamsDf, historicalData.players_teams)
-        if feature=="momentumRank":
-            teamsDf=add_ranking_momentum_feature(teamsDf)
-        if feature=="ageplayer":
-            teamsDf=age_feature(teamsDf, historicalData.players_teams, historicalData.players)
-        if feature=="topPlayerHighVery":
-            teamsDf=playerTopX(teamsDf, historicalData.players_teams, historicalData.players,historicalData.awards,n_top=50)
-        if feature=="feature_engineeringAgr":
-            teamsDf=add_prev_team_strength_index(teamsDf,team_player=historicalData.players_teams)
-        if feature=="playestatsteam5":
-            teamsDf=playerStatTeamX(teamsDf, historicalData.players_teams, historicalData.players, n_top=5)
-        if feature=="playestatsteam7":
-            teamsDf=playerStatTeamX(teamsDf, historicalData.players_teams, historicalData.players, n_top=7)
-        if feature=="playestatsteam15":
-            teamsDf=playerStatTeamX(teamsDf, historicalData.players_teams, historicalData.players, n_top=15)
-        if feature=="numprizeteam":
-            teamsDf=num_prize_team(teamsDf, historicalData.players_teams, historicalData.awards)
-        if feature=="coachStatsAgr":
-            teamsDf=get_past_coach_stats_feature(teamsDf, historicalData.coaches,awardsDf=historicalData.awards)
-            teamsDf=add_coach_award_index(teamsDf)
-        if feature=="sameCoach":
-            teamsDf=sameCoachFeature(teamsDf, historicalData.coaches)
-        if feature=="momentomRank_tuned":
-            teamsDf=add_rank_momentum_featureTuned(teamsDf)
-        if feature=="ageplayer_tuned":
-            teamsDf=age_feature_tuned(teamsDf, historicalData.players_teams, historicalData.players)
-    
+
+        if feature == "momentumRank":
+            teamsDf = add_ranking_momentum_feature(teamsDf)
+        if feature == "ageplayer":
+            teamsDf = age_feature(
+                teamsDf, historicalData.players_teams, historicalData.players)
+        if feature == "topPlayerHighVery":
+            teamsDf = playerTopX(teamsDf, historicalData.players_teams,
+                                 historicalData.players, historicalData.awards, n_top=50)
+        if feature == "feature_engineeringAgr":
+            teamsDf = add_prev_team_strength_index(
+                teamsDf, team_player=historicalData.players_teams)
+        if feature == "playestatsteam5":
+            teamsDf = playerStatTeamX(
+                teamsDf, historicalData.players_teams, historicalData.players, n_top=5)
+        if feature == "playestatsteam7":
+            teamsDf = playerStatTeamX(
+                teamsDf, historicalData.players_teams, historicalData.players, n_top=7)
+        if feature == "playestatsteam15":
+            teamsDf = playerStatTeamX(
+                teamsDf, historicalData.players_teams, historicalData.players, n_top=15)
+        if feature == "numprizeteam":
+            teamsDf = num_prize_team(
+                teamsDf, historicalData.players_teams, historicalData.awards)
+        if feature == "coachStatsAgr":
+            teamsDf = get_past_coach_stats_feature(
+                teamsDf, historicalData.coaches, awardsDf=historicalData.awards)
+            teamsDf = add_coach_award_index(teamsDf)
+        if feature == "sameCoach":
+            teamsDf = sameCoachFeature(teamsDf, historicalData.coaches)
+        if feature == "momentomRank_tuned":
+            teamsDf = add_rank_momentum_featureTuned(teamsDf)
+        if feature == "ageplayer_tuned":
+            teamsDf = age_feature_tuned(
+                teamsDf, historicalData.players_teams, historicalData.players)
+      
+        if feature == "newPlayersRatio":
+            teamsDf = add_new_players_ratio(
+                teamsDf, historicalData.players_teams)
+        if feature == "add_returning_usage_feature":
+            teamsDf = add_returning_usage_feature(
+                teamsDf, historicalData.players_teams, historicalData.players)
+        if feature == "weighted_win_pct":
+            teamsDf = add_weighted_win_pct(
+                teamsDf, historicalData.players_teams)
     if not teams_stats:
-        teamsDf=dropTeamStats(teamsDf)
-    teamsDf=teamsDf.fillna(0)
-    return teamsDf 
-    
-
-    
-
+        teamsDf = dropTeamStats(teamsDf)
+    teamsDf = teamsDf.fillna(0)
+    return teamsDf
