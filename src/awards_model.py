@@ -777,7 +777,6 @@ class AwardsPersonalizedModel:
         print(f"Jogadoras previstas (HM): {sorted(list(pred_hm_ids))}")
         print(f"Jogadoras reais (HM):    {sorted(list(true_hm_ids))}")
 
-        # guardar listas para outros métodos (plots e CSV)
         self._all_decade_candidates = cand
         self._all_decade_probs_team = probs_team
         self._all_decade_probs_hm = probs_hm
@@ -787,7 +786,7 @@ class AwardsPersonalizedModel:
 
 
 
-    def predict_year_11(self, output_csv: str = "awards_year11.csv"):
+    def predict_year_11(self, output_csv: str = "predictions/awards_year11.csv"):
         if not self.best_model_type_by_award:
             self.select_best_models()
 

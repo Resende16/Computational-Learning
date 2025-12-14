@@ -87,7 +87,8 @@ def main2():
             C=0.5
     )
     results_df = try_model_on_year_11(model, engineer_features, preseason)
-    results_df.to_csv("season-11-coaches.csv", index=False)
+
+    results_df.to_csv("predictions/season-11-coaches.csv", index=False)
 
 if __name__ == "__main__":
     main()

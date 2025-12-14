@@ -2,7 +2,7 @@ import pandas as pd
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
 from parser import get_historical_data, get_postseason_data, get_preseason_data
 from data import ModelResults
-from src.awards.plots.plot import generate_plots
+from plot import generate_plots
 
 __all__ = ['evaluate_model', 'generate_plots', 'try_model_on_year_11']
 
@@ -12,9 +12,7 @@ __all__ = ['evaluate_model', 'generate_plots', 'try_model_on_year_11']
 def _get_teams_with_coach_changes(coaches_df):
     return coaches_df[coaches_df['stint'] > 0]['tmID'].unique().tolist()
 
-#--------- --------- ---------
-# Train a model for a given year
-#--------- --------- ---------
+
 
 def _train_model(model, year, feature_fn):
     train_df = pd.DataFrame()
@@ -26,13 +24,11 @@ def _train_model(model, year, feature_fn):
         
         features_df = feature_fn(preseason, historical)
         
-        # Append target variable
         changed_teams = _get_teams_with_coach_changes(postseason.coaches)
         features_df['changed_coach'] = features_df['tmID'].isin(changed_teams).astype(int)
         
         train_df = pd.concat([train_df, features_df], ignore_index=True)
     
-    # Separate features and target
     X = train_df.drop(['tmID', 'coachID', 'changed_coach'], axis=1)
     y = train_df['changed_coach']
     
@@ -48,12 +44,10 @@ def _test_model(model, year, feature_fn):
     historical = get_historical_data(year)
     postseason = get_postseason_data(year)
   
-    # Engineer features and append target
     features_df = feature_fn(preseason, historical)
     changed_teams = _get_teams_with_coach_changes(postseason.coaches)
     features_df['changed_coach'] = features_df['tmID'].isin(changed_teams).astype(int)
     
-    # Make predictions
     X = features_df.drop(['tmID', 'coachID', 'changed_coach'], axis=1)
     y_true = features_df['changed_coach']
     y_pred = model.predict(X)
@@ -65,13 +59,12 @@ def _test_model(model, year, feature_fn):
         y_proba = model.decision_function(X)
     roc_auc = roc_auc_score(y_true, y_proba)
 
-    # Predictions DF -> tmID, coachID, predicted, actual
     predictions_df = features_df[['tmID', 'coachID']].assign(predicted=y_pred, actual=y_true)
     
     return ModelResults(
         year = year,
         predictions = predictions_df,
-        accuracy = accuracy_score(y_true, y_pred), # not useful for this problem
+        accuracy = accuracy_score(y_true, y_pred), 
         precision = precision_score(y_true, y_pred, zero_division=0),
         recall = recall_score(y_true, y_pred, zero_division=0),
         f1 = f1_score(y_true, y_pred, zero_division=0),

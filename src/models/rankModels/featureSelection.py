@@ -1,9 +1,6 @@
 import pandas as pd
-from models.rankModels.run import  run_feature_combos_single_model_last3years, run_feature_combos_single_model_last3yearsz
+from models.rankModels.run import run_feature_combos_single_model_last3years
 import itertools
-
-
-
 
 
 def generate_local_neighbour_sets_remove(core, max_remove=3):
@@ -60,7 +57,7 @@ def generate_local_neighbour_sets(core, all_features, max_remove=2, max_add=2):
 
 def test1():
 
-   ALL_FEATURE_KEYS = [
+    ALL_FEATURE_KEYS = [
         "momentumRank",
         "ageplayer",
         "topPlayerHighVery",
@@ -78,7 +75,7 @@ def test1():
         "add_returning_usage_feature",
     ]
 
-   CORE_FEATURE_SET = [
+    CORE_FEATURE_SET = [
         "momentumRank",
         "numprizeteam",
         "coachStatsAgr",
@@ -87,17 +84,17 @@ def test1():
         "playestatsteam5",
     ]
 
-   model_type = "XGBoost"
-   df_teams = pd.read_csv("dataset/teams.csv")
+    model_type = "XGBoost"
+    df_teams = pd.read_csv("dataset/teams.csv")
 
-   neighbour_sets = generate_local_neighbour_sets(
-      core=CORE_FEATURE_SET,
-      all_features=ALL_FEATURE_KEYS,
-      max_remove=2,
-      max_add=2,
-   )
+    neighbour_sets = generate_local_neighbour_sets(
+        core=CORE_FEATURE_SET,
+        all_features=ALL_FEATURE_KEYS,
+        max_remove=2,
+        max_add=2,
+    )
 
-   results_df = run_feature_combos_single_model_last3years(
+    results_df = run_feature_combos_single_model_last3years(
         df_teams=df_teams,
         feature_sets=neighbour_sets,
         model_type=model_type,
@@ -108,30 +105,30 @@ def test1():
         n_iter_tune=25,
     )
 
-   return results_df
+    return results_df
 
 
 def test2():
-   model_type = "XGBoost"
-   df_teams = pd.read_csv("dataset/teams.csv")
+    model_type = "XGBoost"
+    df_teams = pd.read_csv("dataset/teams.csv")
 
-   CORE_FEATURE_SET = [
-      "momentumRank","topPlayerHighVery", 
-      "feature_engineeringAgr",
-      "playestatsteam5", "playestatsteam15",
-      "numprizeteam",
-      "sameCoach", "ageplayer_tuned",
-      "ageplayer", "newPlayersRatio", 
-      "add_returning_usage_feature", 
-      "weighted_win_pct"
-]
+    CORE_FEATURE_SET = [
+        "momentumRank", "topPlayerHighVery",
+        "feature_engineeringAgr",
+        "playestatsteam5", "playestatsteam15",
+        "numprizeteam",
+        "sameCoach", "ageplayer_tuned",
+        "ageplayer", "newPlayersRatio",
+        "add_returning_usage_feature",
+        "weighted_win_pct"
+    ]
 
-   neighbour_sets = generate_local_neighbour_sets_remove(
+    neighbour_sets = generate_local_neighbour_sets_remove(
         core=CORE_FEATURE_SET,
         max_remove=5,
     )
 
-   results_df = run_feature_combos_single_model_last3years(
+    results_df = run_feature_combos_single_model_last3years(
         df_teams=df_teams,
         feature_sets=neighbour_sets,
         model_type=model_type,
@@ -142,4 +139,4 @@ def test2():
         n_iter_tune=25,
     )
 
-   return results_df
+    return results_df

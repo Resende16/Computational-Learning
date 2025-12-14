@@ -262,23 +262,18 @@ def engineer_features_hybrid(preseason_data, historical_data):
         
         feat = {'tmID': team_id, 'coachID': coach_id}
         
-        # ===== COACH PERFORMANCE =====
         coach_hist = historical_data.coaches[historical_data.coaches['coachID'] == coach_id]
         
         if len(coach_hist) > 0:
-            # Last season performance (most critical)
             recent = coach_hist.sort_values('year', ascending=False).iloc[0]
             recent_games = recent['won'] + recent['lost']
             feat['coach_last_season_win_pct'] = recent['won'] / recent_games if recent_games > 0 else 0.5
             
-            # Career performance
             total_games = coach_hist['won'].sum() + coach_hist['lost'].sum()
             feat['coach_career_win_pct'] = coach_hist['won'].sum() / total_games if total_games > 0 else 0.5
             
-            # Trend: is coach declining? (last season vs career average)
             feat['coach_performance_decline'] = max(0, feat['coach_career_win_pct'] - feat['coach_last_season_win_pct'])
             
-            # Playoff track record
             playoff_seasons = (coach_hist['post_wins'] > 0).sum()
             feat['coach_playoff_appearances'] = playoff_seasons
             
@@ -297,19 +292,15 @@ def engineer_features_hybrid(preseason_data, historical_data):
             feat['coach_total_playoff_wins'] = 0
             feat['coach_fired_before'] = 0
         
-        # ===== TEAM CONTEXT =====
         team_hist = historical_data.teams[historical_data.teams['tmID'] == team_id]
         
         if len(team_hist) > 0:
-            # Last season team performance
             last_season = team_hist.sort_values('year', ascending=False).iloc[0]
             last_season_games = last_season['won'] + last_season['lost']
             feat['team_last_season_win_pct'] = last_season['won'] / last_season_games if last_season_games > 0 else 0.5
             
-            # Playoff status last year
             feat['team_missed_playoffs_last_year'] = int(last_season['playoff'] != 'Y')
             
-            # Team expectations (historical playoff rate)
             feat['team_playoff_expectations'] = (team_hist['playoff'] == 'Y').sum() / len(team_hist)
             
             # Underperformance: high expectations but missed playoffs
@@ -321,11 +312,9 @@ def engineer_features_hybrid(preseason_data, historical_data):
             feat['team_playoff_expectations'] = 0
             feat['team_underperformed'] = 0
         
-        # ===== KEY INSTABILITY SIGNALS =====
         team_coaches = historical_data.coaches[historical_data.coaches['tmID'] == team_id]
         
         if len(team_coaches) > 0:
-            # Did team fire coach last year? (STRONGEST signal)
             last_year = team_coaches['year'].max()
             last_year_changes = team_coaches[team_coaches['year'] == last_year]['stint'].max()
             feat['team_fired_coach_last_year'] = int(last_year_changes > 0)
@@ -338,7 +327,6 @@ def engineer_features_hybrid(preseason_data, historical_data):
             feat['team_fired_coach_last_year'] = 0
             feat['num_coaches_last_2y'] = 1
         
-        # ===== COACH-TEAM FIT =====
         coach_with_team = historical_data.coaches[
             (historical_data.coaches['coachID'] == coach_id) & 
             (historical_data.coaches['tmID'] == team_id)
@@ -348,12 +336,10 @@ def engineer_features_hybrid(preseason_data, historical_data):
         feat['coach_tenure_with_team'] = len(coach_with_team)
         feat['is_new_coach'] = int(len(coach_with_team) == 0)
         
-        # Performance together
         if len(coach_with_team) > 0:
             ct_total = coach_with_team['won'].sum() + coach_with_team['lost'].sum()
             feat['coach_team_win_pct'] = coach_with_team['won'].sum() / ct_total if ct_total > 0 else 0.5
             
-            # Mismatch: coach doing worse with this team than career average
             feat['coach_team_underperformance'] = max(0, feat['coach_career_win_pct'] - feat['coach_team_win_pct'])
         else:
             feat['coach_team_win_pct'] = 0.5
@@ -379,7 +365,6 @@ def engineer_features_minimal(preseason_data, historical_data):
         
         feat = {'tmID': team_id, 'coachID': coach_id}
         
-        # COACH: Last season performance (critical!)
         coach_hist = historical_data.coaches[historical_data.coaches['coachID'] == coach_id]
         if len(coach_hist) > 0:
             recent = coach_hist.sort_values('year', ascending=False).iloc[0]
@@ -390,7 +375,6 @@ def engineer_features_minimal(preseason_data, historical_data):
             feat['coach_last_win_pct'] = 0.5
             feat['coach_made_playoffs'] = 0
         
-        # TEAM: Last season performance
         team_hist = historical_data.teams[historical_data.teams['tmID'] == team_id]
         if len(team_hist) > 0:
             last_season = team_hist.sort_values('year', ascending=False).iloc[0]
@@ -401,7 +385,6 @@ def engineer_features_minimal(preseason_data, historical_data):
             feat['team_last_win_pct'] = 0.5
             feat['team_made_playoffs'] = 0
         
-        # TENURE: Shorter = higher risk
         coach_with_team = historical_data.coaches[
             (historical_data.coaches['coachID'] == coach_id) & 
             (historical_data.coaches['tmID'] == team_id)

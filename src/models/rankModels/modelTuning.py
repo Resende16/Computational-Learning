@@ -5,14 +5,12 @@ from models.rankModels.rankModels import build_pipe_and_param_grid
 import numpy as np
 
 from sklearn.model_selection import RandomizedSearchCV, TimeSeriesSplit
-from sklearn.pipeline import Pipeline
 from scipy.stats import randint, uniform
 from sklearn.metrics import make_scorer
 import numpy as np
 from scipy.stats import spearmanr
-from copy import deepcopy
 
-# Função Spearman para usar como scorer
+# Função Spearman como scorer do sklearn
 def spearman_scorer(y_true, y_pred):
     if len(y_true) < 2:
         return 0.0

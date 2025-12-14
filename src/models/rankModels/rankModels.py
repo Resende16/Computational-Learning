@@ -1,10 +1,7 @@
 import numpy as np
 from scipy.stats import spearmanr
-from pyexpat import model
 import pandas as pd
-import joblib
 from sklearn.metrics import make_scorer
-from sklearn.preprocessing import StandardScaler
 from sklearn.ensemble import RandomForestRegressor
 from models.rankModels.loadFeatures import load_features
 from parser import get_season_with_preseason
@@ -13,7 +10,7 @@ from sklearn.linear_model import LinearRegression
 from sklearn.svm import SVR
 from xgboost import XGBRegressor
 from lightgbm import LGBMRegressor
-from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor, StackingRegressor
+from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
 from sklearn.linear_model import LinearRegression, ElasticNet
 from sklearn.svm import SVR
 
@@ -23,7 +20,6 @@ from catboost import CatBoostRegressor
 
 
 from sklearn.pipeline import Pipeline
-from sklearn.model_selection import RandomizedSearchCV
 from scipy.stats import randint, uniform
 
 
@@ -56,11 +52,11 @@ def build_pipe_and_param_grid(model):
         )
 
         param_dist = {
-            "model__n_estimators": randint(450, 550),      # faixa estreita
-            "model__max_depth": randint(3, 5),             # perto do default 4
-            "model__learning_rate": uniform(0.04, 0.02),  # faixa pequena
-            "model__subsample": uniform(0.75, 0.1),       # 0.75-0.85
-            "model__colsample_bytree": uniform(0.75, 0.1),  # 0.75-0.85
+            "model__n_estimators": randint(450, 550),    
+            "model__max_depth": randint(3, 5),            
+            "model__learning_rate": uniform(0.04, 0.02),  
+            "model__subsample": uniform(0.75, 0.1),      
+            "model__colsample_bytree": uniform(0.75, 0.1), 
             "model__min_child_weight": randint(1, 3),
             "model__gamma": uniform(0.0, 0.1),
         }
@@ -160,7 +156,6 @@ def build_pipe_and_param_grid(model):
     else:
         raise ValueError(f"Modelo desconhecido: {model}")
 
-    # pipeline
     pipe = Pipeline([("model", base_est)])
 
     return pipe, base_est, param_dist
@@ -224,7 +219,7 @@ def predict_ranking_by_conference_with_pipe(df_test, pipe, features):
 def evaluate_exact_accuracy(df_predicted, df_actual,
                             conf_col='confID', team_col='tmID', rank_col='predicted_rank'):
 
-    results = {}          # accuracy exata
+    results = {}          
     mae_results = {}      # MAE por conferência
 
     total_correct = 0

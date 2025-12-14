@@ -102,7 +102,7 @@ def plot_rankcorr_over_years(all_rankcorr_results,
         years = sorted(year_dict.keys())
         corrs = [year_dict[y] for y in years]
 
-        label = f"{model_type} | {i}"  # ou usa feature_name se quiseres
+        label = f"{model_type} | {i}"  
         ls = linestyles[i % len(linestyles)]
         mk = markers[i % len(markers)]
 
@@ -111,7 +111,7 @@ def plot_rankcorr_over_years(all_rankcorr_results,
     plt.xlabel("Year")
     plt.ylabel("Spearman rank correlation")
     plt.title(f"{title_prefix} by year")
-    plt.ylim(-1.0, 1.0)  # Spearman vai de -1 a 1
+    plt.ylim(-1.0, 1.0)  
     plt.legend(ncol=2, fontsize="small")
     plt.grid(True)
     plt.tight_layout()

@@ -2,7 +2,7 @@ import pandas as pd
 from data import SeasonData
 from processData.processAward import cleanAwards
 from processData.processCoaches import add_coach_playoff_progress_prev, add_coach_tenure_years, add_coach_total_experience_prev, cleanCoach, get_past_coach_stats, getCoachAwards
-from processData.processDataPlayer_team import  build_prev_player_features_df, get_past_player_stats, get_top_players_by_year,  getNumAwardsPlayer, merge_awards_into_player_feats
+from processData.processDataPlayer_team import build_prev_player_features_df, get_past_player_stats, get_top_players_by_year,  getNumAwardsPlayer, merge_awards_into_player_feats
 from processData.processDataTeams import add_coach_past_stats_to_teams, add_rank_momentum_feature, add_rank_momentum_featureTuned, add_same_coach_feature, add_team_age_features, add_team_avg_age, add_top_player_counts_to_teams, cleanTeams, feature_engineering_teams, getPlayerFeatureStatsByTeam, getPlayerStatsByTeam, getPlayerStatsByTeamX, num_prizes_by_team, prev_team_strength_index, returning_usage_feature, weighted_win_pct
 from processData.processDataPlayers import clean_players_df, compute_new_players_and_roster
 import numpy as np
@@ -45,7 +45,6 @@ def build_single_season_strength_index(teamsDf: pd.DataFrame) -> pd.DataFrame:
         0.2 * df['playoff_progress']
     )
     return df
-
 
 
 def add_returning_usage_feature(
@@ -257,7 +256,7 @@ def load_features(historicalData: SeasonData, features, testYear):
         if feature == "ageplayer_tuned":
             teamsDf = age_feature_tuned(
                 teamsDf, historicalData.players_teams, historicalData.players)
-      
+
         if feature == "newPlayersRatio":
             teamsDf = add_new_players_ratio(
                 teamsDf, historicalData.players_teams)

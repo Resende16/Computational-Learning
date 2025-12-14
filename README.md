@@ -1,59 +1,62 @@
-# ml-project
-# Notas ranks:
-- features mais relacionadas com o ano
-- OU seja mais relacionadas com os players:
-  - De alguma forma tentar percber quem e que foi os melhores players da season passada e ver em que equipa estao- Valorizar se a equipa tiver os melhores players
+# Estrutura do Projeto
 
+##  **Estrutura do Projeto**
 
-# notas awards
-- estatistica- em vez de ser um acerto unico ter um X players possiveis para mvp(precission at k)
-- explicar o metodo de como chegar ao processo de encontrar as awards-processo de selacao
+### **`dataset/`**
+Contém os dados brutos do projeto relacionados a estatísticas de basquete/esporte:
+- `awards_players.csv` - Prêmios recebidos por jogadores
+- `coaches.csv` - Dados dos treinadores
+- `players_teams.csv` - Relação jogadores-times
+- `players.csv` - Estatísticas dos jogadores
+- `series_post.csv` - Dados de séries pós-temporada
+- `teams_post.csv` - Dados de times na pós-temporada
+- `teams.csv` - Dados dos times
+- `season-11/` - Dados específicos da temporada 11
 
+### **`src/`**
+Código-fonte principal do projeto:
+- **`models/`** - Modelos de machine learning:
+  - `awards/` - Modelos de previsão de prêmios
+  - `coaches/` - Modelos relacionados a treinadores
+  - `rankModels/` - Modelos de ranking/classificação
+- **`processData/`** - Scripts de processamento de dados
+- **`data_imputation/`** - Imputação de dados faltantes
+- Notebooks Jupyter para análise, limpeza e predição de dados
+- Scripts utilitários (`utils.py`, `plot.py`, etc.)
 
-Coasches:
-- coachId,Year,tmdid,lgId,sting
-PlayerTeams
-playerId,Year,tmId
+### **`processDataSet/`**
+Dados processados/intermediários gerados a partir do dataset original (outputs de coaches, players, teams)
 
+### **`predictions/`**
+Previsões geradas pelos modelos:
+- `predictions_year_2025.csv` - Previsões para 2025
+- `season-11-coaches.csv` - Previsões de coaches para temporada 11
 
+### **`results/`**
+Resultados e métricas dos modelos:
+- Parâmetros otimizados (`best_params_global.csv`)
+- Resumos de MAE (Mean Absolute Error)
+- Correlações de ranking
+- Subpasta `corr/` com correlações por ano
 
+### **`plots/`**
+Gráficos e visualizações geradas durante análises
 
-Conferência 0 - real vs previsto:
-  tmID confID  rank_real  rank_previsto
-0  IND      0          1              4
-1  ATL      0          2              7
-2  DET      0          3              1
-3  WAS      0          4              6
-4  CHI      0          5              5
-5  CON      0          6              2
-6  NYL      0          7              3
+### **`correlation_matrices/`**
+Matrizes de correlação entre variáveis do dataset
 
-Conferência 1 - real vs previsto:
-  tmID confID  rank_real  rank_previsto
-0  PHO      1          1              4
-1  SEA      1          2              1
-2  LAS      1          3              2
-3  SAS      1          4              3
-4  MIN      1          5              5
-5  SAC      1          6              6
+### **Arquivos raiz**
+- `README.md` - Documentação do projeto
+- `requirements.txt` - Dependências Python do projeto
 
+**Objetivo do Projeto:** Sistema de machine learning para prever rankings, prêmios e desempenho de times/jogadores/treinadores usando dados históricos de temporadas esportivas.
 
+## 🚀 Como Executar o Projeto
 
-Conferência 0 - real vs previsto:
-  tmID confID  rank_real  rank_previsto
-0  IND      0          1              4
-1  ATL      0          2              7
-2  DET      0          3              1
-3  WAS      0          4              6
-4  CHI      0          5              5
-5  CON      0          6              2
-6  NYL      0          7              3
-
-Conferência 1 - real vs previsto:
-  tmID confID  rank_real  rank_previsto
-0  PHO      1          1              4
-1  SEA      1          2              1
-2  LAS      1          3              2
-3  SAS      1          4              5
-4  MIN      1          5              3
-5  SAC      1          6              6
+### **Pré-requisitos**
+- Python 3.x instalado
+- Ambiente virtual (recomendado)
+### **Instalação de Dependências**
+- pip install -r requirements.txt
+### Executar os modelo para previsão de rankings do ano 11
+- python src/main.py

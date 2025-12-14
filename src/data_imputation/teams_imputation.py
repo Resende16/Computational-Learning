@@ -5,7 +5,6 @@ import numpy as np
 import pandas as pd
 
 from processData.processDataPlayer_team import build_prev_player_features_df
-from processData.processCoaches import get_past_coach_stats
 
 
 
@@ -19,8 +18,7 @@ def build_team_roster_features(team_player: pd.DataFrame,
     dfPlayerTeam = build_prev_player_features_df(team_player)
 
     if 'minutes_per_game' not in dfPlayerTeam.columns:
-        raise ValueError("minutes_per_game não existe em dfPlayerTeam; "
-                         "garante que engineer_player_features o cria.")
+        raise ValueError("Add 'minutes_per_game' to player features before calling this function.")
 
     dfPlayerTeam_sorted = (
         dfPlayerTeam
@@ -85,7 +83,6 @@ def impute_with_model(df_sorted: pd.DataFrame,
 
     X = df_tmp[impute_cols].copy()
 
-    # 1) linhas com passado E sem NaN nas colunas de passado
     mask_full_past = (
         (df_tmp['no_past_data'] == 0) &
         (~df_tmp[numeric_cols_to_fill].isna().any(axis=1))
@@ -106,12 +103,10 @@ def impute_with_model(df_sorted: pd.DataFrame,
         index=df_tmp.index
     )
 
-    # 2) só escrever nas linhas sem passado
     mask_missing_past_vals = df_tmp['no_past_data'] == 1
     df_tmp.loc[mask_missing_past_vals, numeric_cols_to_fill] = \
         X_imputed.loc[mask_missing_past_vals, numeric_cols_to_fill]
 
-    # 3) remover colunas roster_*
     df_tmp = df_tmp.drop(columns=roster_cols)
 
     return df_tmp

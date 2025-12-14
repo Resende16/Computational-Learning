@@ -205,8 +205,8 @@ def runYear11R():
     )
 
     cols_to_save = ["year", "tmID", "confID", "predicted_rank"]
-    predictions[cols_to_save].to_csv(
-        f"predictions_year_{year}.csv", index=False)
+    predictions[cols_to_save].to_csv("predictions/predictions_year_2025.csv", index=False)  # ✅
+
 
 
 def generate_local_neighbour_sets_remove(core, max_remove=3):
