@@ -28,10 +28,7 @@ Código-fonte principal do projeto:
 Dados processados/intermediários gerados a partir do dataset original (outputs de coaches, players, teams)
 
 ### **`predictions/`**
-Previsões geradas pelos modelos:
-- `predictions_year_2025.csv` - Previsões para 2025
-- `season-11-coaches.csv` - Previsões de coaches para temporada 11
-
+Previsões geradas pelos modelos para o ano 11
 ### **`results/`**
 Resultados e métricas dos modelos:
 - Parâmetros otimizados (`best_params_global.csv`)

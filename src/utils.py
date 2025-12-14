@@ -33,24 +33,19 @@ def historiagram_summary(col,csv):
 def quick_summary(df, columns=None):
     summary = {}
 
-    # If specific columns are provided, subset the dataframe
     if columns is not None:
         df = df[columns]
 
-    # Convert data string to Datatime
     date_cols = [col for col in df.columns if "date" in col.lower()]
     for col in date_cols:
         df[col] = df[col].replace(["0000-00-00", ""], pd.NaT)
         df[col] = pd.to_datetime(df[col], errors="coerce", infer_datetime_format=True)
 
-    # Missing values
     summary["missing_values"] = df.isnull().sum().to_dict()
 
-    # Detect numeric and categorical columns
     numeric_cols = df.select_dtypes(include=["int64", "float64"]).columns.tolist()
     categorical_cols = [col for col in df.select_dtypes(include=["object", "category"]).columns if col not in date_cols]
 
-    # Numeric summary + outliers
     if numeric_cols:
         summary["numeric_summary"] = df[numeric_cols].describe().to_dict()
         outliers = {}
@@ -63,7 +58,6 @@ def quick_summary(df, columns=None):
             outliers[col] = int(((df[col] < lower) | (df[col] > upper)).sum())
         summary["outliers"] = outliers
 
-    # Unique values for categorical columns
     if categorical_cols:
         unique_vals = {col: df[col].dropna().unique().tolist() for col in categorical_cols}
         summary["unique_values"] = unique_vals
@@ -88,7 +82,6 @@ def quick_summary(df, columns=None):
 
 
 def plot_summary(df, name="Dataset", columns=None):
-    # If specific columns are provided, subset the dataframe
     if columns is not None:
         df = df[columns]
 
@@ -177,8 +170,3 @@ def plot_target_corr(df, target, top_n=15, method='pearson', figsize=(10, 8)):
     plt.show()
 
     return top_corr
-
-""" teams=pd.read_csv("./processDataSet/output_teams.csv")
-top_corr_rank = plot_target_corr(teams, target='rank', top_n=15)
-
-print(top_corr_rank) """

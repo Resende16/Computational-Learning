@@ -140,7 +140,7 @@ def get_preseason_data(year,
             teams = teams_preseason,
             series_post = pd.DataFrame(),
             teams_post = pd.DataFrame(),
-            players = pd.read_csv(path_players) # <- independent of season
+            players = pd.read_csv(path_players) 
         )
 
 
