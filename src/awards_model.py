@@ -38,6 +38,43 @@ from processData.processDataPlayer_team import (
 from processData.processDataTeams import cleanTeams
 
 
+# Data Class para testar com o Dataset de Teste
+
+import os
+from dataclasses import dataclass
+
+@dataclass
+class HistoricalDataSimple:
+    players_teams: pd.DataFrame
+    players: pd.DataFrame
+    teams: pd.DataFrame
+    coaches: pd.DataFrame
+    awards: pd.DataFrame
+
+def load_professor_season11() -> HistoricalDataSimple:
+    here = os.path.dirname(os.path.abspath(__file__))
+    base_path = os.path.join(here, "..", "dataset", "season_11")
+
+    players_teams_11 = pd.read_csv(os.path.join(base_path, "players_teams.csv"))
+    teams_11 = pd.read_csv(os.path.join(base_path, "teams.csv"))
+    coaches_11 = pd.read_csv(os.path.join(base_path, "coaches.csv"))
+
+    hist = get_historical_data(10)
+
+    players_teams = pd.concat([hist.players_teams, players_teams_11], ignore_index=True)
+    teams = pd.concat([hist.teams, teams_11], ignore_index=True)
+    coaches = pd.concat([hist.coaches, coaches_11], ignore_index=True)
+
+    return HistoricalDataSimple(
+        players_teams=players_teams,
+        players=hist.players,
+        teams=teams,
+        coaches=coaches,
+        awards=hist.awards,
+    )
+
+
+
 class AwardsPersonalizedModel:
 
     # mapa de features específicas por prémio
@@ -142,6 +179,22 @@ class AwardsPersonalizedModel:
 
         # aqui será guardado o melhor modelo por prémio depois de avaliar
         self.best_model_type_by_award: dict[str, str] = {}
+
+    def _identify_rookies_for_year(self, year: int) -> set:
+        # Jogadores que jogaram até o ano anterior
+        players_before = set(
+            self.df[self.df["year"] < year]["playerID"].unique()
+        )
+        
+        # Jogadores que jogam no ano atual
+        players_current = set(
+            self.df[self.df["year"] == year]["playerID"].unique()
+        )
+        
+        # Rookies = jogadores no ano atual que NÃO jogaram antes
+        rookies = players_current - players_before
+        
+        return rookies
 
 
     def load_and_engineer(self):
@@ -372,9 +425,13 @@ class AwardsPersonalizedModel:
     
 
     def _label_coach_award(self, df_year):
+        if df_year.empty:
+            return pd.Series([], dtype=int)
+
+        year_val = df_year["year"].iloc[0]
         winners = self.awards[
             (self.awards["award"] == "Coach of the Year")
-            & (self.awards["year"] == df_year["year"].iloc[0])
+            & (self.awards["year"] == year_val)
         ]["playerID"].unique()
 
         return df_year["coachID"].isin(winners).astype(int)
@@ -412,7 +469,13 @@ class AwardsPersonalizedModel:
             df_year = df_year[(df_year["PF"] <= pf_q75) & (df_year["turnovers"] <= tov_q75)]
 
         if award == "Rookie of the Year":
-            df_year = df_year[df_year["years_in_league"] == 1]
+            if df_year.empty:
+                return df_year
+                
+            year_val = df_year["year"].iloc[0]
+            true_rookies = self._identify_rookies_for_year(year_val)
+            
+            df_year = df_year[df_year["playerID"].isin(true_rookies)]
 
         if award in ["WNBA All-Decade Team", "WNBA All Decade Team Honorable Mention"]:
             med_gp_career = df_year["GP_career"].median()
@@ -513,26 +576,27 @@ class AwardsPersonalizedModel:
 
 
     def _train_test_coach_award(self, model_type, train_years, test_year):
-
         feats = self.FEATURE_MAP["Coach of the Year"]
-
         train = self.df_coaches[self.df_coaches["year"].isin(train_years)].copy()
         test = self.df_coaches[self.df_coaches["year"] == test_year].copy()
+
+        if train.empty or test.empty:
+            return None
 
         train["is_winner"] = self._label_coach_award(train)
         y_test = self._label_coach_award(test)
 
         avail_feats = [f for f in feats if f in train.columns and f in test.columns]
-
         if not avail_feats:
             return None
 
         X_train = train[avail_feats].fillna(0).values
         y_train = train["is_winner"].values
-
         X_test = test[avail_feats].fillna(0).values
-
         y_test_arr = y_test.values
+
+        if X_test.shape[0] == 0 or X_train.shape[0] == 0:
+            return None
 
         model = self._build_model(model_type)
         model.fit(X_train, y_train)
@@ -540,7 +604,9 @@ class AwardsPersonalizedModel:
         try:
             probs = model.predict_proba(X_test)[:, 1]
         except Exception:
-            scores_raw = model.decision_function(X_test).astype(float)
+            scores_raw = model.decision_function(X_test)
+            if scores_raw.size == 0:
+                return None           
             denom = np.ptp(scores_raw)
             if denom == 0:
                 probs = np.full_like(scores_raw, 0.5, dtype=float)
@@ -923,6 +989,8 @@ class AwardsPersonalizedModel:
             pred_df.to_csv(output_csv, index=False)
             print(f"\nCSV de previsões gravado em {output_csv}")
 
+
+
     def plot_metrics_by_award(self, award: str, save_prefix: str = "metrics"):
         
         if not self.best_model_type_by_award:
@@ -1098,5 +1166,171 @@ def runYear11A():
     model.predict_year_11()
 
 
+def run_train_full():
+    hist = get_historical_data(11)         
+    model = AwardsPersonalizedModel(historical_data=hist)
+    model.load_and_engineer()
+    model.select_best_models()
+
+
+def predict_year11_on_test_candidates(output_csv: str = "awards_year11_test.csv"):
+    
+    hist = get_historical_data(11)
+    model = AwardsPersonalizedModel(historical_data=hist)
+    model.load_and_engineer()
+    model.select_best_models()
+
+    here = os.path.dirname(os.path.abspath(__file__))
+    base_path = os.path.join(here, "..", "dataset", "season_11")
+    cand_players = pd.read_csv(os.path.join(base_path, "players_teams.csv"))
+    cand_coaches = pd.read_csv(os.path.join(base_path, "coaches.csv"))
+
+    players_set = set(cand_players["playerID"].unique())
+    coaches_set = set(cand_coaches["coachID"].unique())
+    
+    players_before_11 = set(model.df[model.df["year"] <= 10]["playerID"].unique())
+    true_rookies_11 = players_set - players_before_11
+    
+    print(f"\nRookies identificados para ano 11:")
+    print(f"   {sorted(list(true_rookies_11)[:5])}...")  
+
+    rows = []
+    print("\nPREVISÕES PARA ANO 11 (Test Predictions):")
+    test_year = model.df["year"].max()
+    train_years = list(range(1, test_year))
+
+    for award in model.AWARDS:
+        if "All-Decade" in award or "All Decade" in award:
+            continue
+
+        if award == "Coach of the Year":
+            mtype = model.best_model_type_by_award.get(award, "lr")
+            train = model.df_coaches[model.df_coaches["year"].isin(train_years)].copy()
+            test = model.df_coaches[model.df_coaches["year"] == test_year].copy()
+
+            test = test[test["coachID"].isin(coaches_set)]
+            if train.empty or test.empty:
+                print("Coach of the Year: sem dados após filtro de candidatos.")
+                continue
+
+            train["is_winner"] = model._label_coach_award(train)
+            if train["is_winner"].sum() == 0:
+                print("Coach of the Year: não foi possível treinar (sem positivos).")
+                continue
+
+            feats = model.FEATURE_MAP["Coach of the Year"]
+            avail_feats = [f for f in feats if f in train.columns and f in test.columns]
+            if not avail_feats:
+                print("Coach of the Year: sem features disponíveis.")
+                continue
+
+            X_train = train[avail_feats].fillna(0).values
+            y_train = train["is_winner"].values
+            X_test = test[avail_feats].fillna(0).values
+
+            model_clf = model._build_model(mtype)
+            model_clf.fit(X_train, y_train)
+
+            try:
+                probs = model_clf.predict_proba(X_test)[:, 1]
+            except Exception:
+                scores_raw = model_clf.decision_function(X_test)
+                denom = np.ptp(scores_raw)
+                if denom == 0:
+                    probs = np.full_like(scores_raw, 0.5, dtype=float)
+                else:
+                    probs = (scores_raw - scores_raw.min()) / (denom + 1e-8)
+
+            top_idx = np.argsort(probs)[::-1][:3]
+            top_coaches = test.iloc[top_idx]["coachID"].tolist()
+            print("\nCoach of the Year (Test Predictions):")
+            for c in top_coaches:
+                print(c)
+            rows.append({"award": award, "playerID": top_coaches[0]})
+            continue
+
+        mtype = model.best_model_type_by_award.get(award, "lr")
+        feats = model.FEATURE_MAP[award]
+
+        train = model.df[model.df["year"].isin(train_years)].copy()
+        test = model.df[model.df["year"] == test_year].copy()
+
+        train = model._apply_award_specific_filters(award, train)
+        test = model._apply_award_specific_filters(award, test)
+
+        test = test[test["playerID"].isin(players_set)]
+        
+        if award == "Rookie of the Year":
+            test = test[test["playerID"].isin(true_rookies_11)]
+            print(f"\nRookie of the Year: {len(test)} candidatos após filtro de rookies verdadeiros")
+
+        if train.empty or test.empty:
+            print(f"{award}: sem dados após filtro de candidatos.")
+            continue
+
+        winners_train = model.awards[
+            (model.awards["award"] == award) & (model.awards["year"].isin(train_years))
+        ]
+
+        train["is_winner"] = train.apply(
+            lambda row: int(
+                row["playerID"] in winners_train[winners_train["year"] == row["year"]]["playerID"].values
+            ),
+            axis=1,
+        )
+
+        if train["is_winner"].sum() == 0 or len(train["is_winner"].unique()) < 2:
+            print(f"{award}: não foi possível treinar (sem positivos).")
+            continue
+
+        avail_feats = [f for f in feats if f in train.columns and f in test.columns]
+        if not avail_feats:
+            print(f"{award}: sem features disponíveis.")
+            continue
+
+        X_train = train[avail_feats].fillna(0.0).values
+        y_train_arr = train["is_winner"].values
+        X_test = test[avail_feats].fillna(0.0).values
+
+        model_clf = model._build_model(mtype)
+        model_clf.fit(X_train, y_train_arr)
+
+        try:
+            probs = model_clf.predict_proba(X_test)[:, 1]
+        except Exception:
+            scores_raw = model_clf.decision_function(X_test)
+            probs = (scores_raw - scores_raw.min()) / (scores_raw.ptp() + 1e-8)
+
+        top_idx = np.argsort(probs)[::-1][:3]
+        top_players = test.iloc[top_idx]["playerID"].tolist()
+
+        print(f"\n{award} Test Predictions:")
+        for p in top_players:
+            print(p)
+
+        rows.append({"award": award, "playerID": top_players[0]})
+
+    model.evaluate_all_decade()
+    cand = model._all_decade_candidates.copy()
+    cand["prob_team"] = model._all_decade_probs_team
+    cand["prob_hm"] = model._all_decade_probs_hm
+
+    top10_team = cand.sort_values("prob_team", ascending=False).head(10)
+    for pid in top10_team["playerID"]:
+        rows.append({"award": "WNBA All-Decade Team", "playerID": pid})
+
+    top5_hm = cand.sort_values("prob_hm", ascending=False).head(5)
+    for pid in top5_hm["playerID"]:
+        rows.append({"award": "WNBA All Decade Team Honorable Mention", "playerID": pid})
+
+    if rows:
+        pd.DataFrame(rows).to_csv(output_csv, index=False)
+        print(f"\nCSV de previsões gravado em {output_csv}")
+
+
 if __name__ == "__main__":
     run_evaluate_all()
+    predict_year11_on_test_candidates()
+
+
+

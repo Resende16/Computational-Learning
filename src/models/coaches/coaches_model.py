@@ -4,7 +4,51 @@ from parser import get_historical_data, get_postseason_data, get_preseason_data
 from data import ModelResults
 from plot import generate_plots
 
+
 __all__ = ['evaluate_model', 'generate_plots', 'try_model_on_year_11']
+
+
+from scipy.stats import pointbiserialr
+
+import os
+import matplotlib.pyplot as plt
+import seaborn as sns
+from scipy.stats import pointbiserialr
+
+def save_changed_coach_correlation(df_train, year, prefix="", use_pointbiserial=False):
+    """
+    Calcula a correlação de todas as features numéricas com changed_coach
+    e guarda um CSV + heatmap (png) em results/corr/.
+    """
+
+    df = df_train.copy()
+    df["changed_coach"] = df["changed_coach"].astype(float)
+
+    num_cols = df.select_dtypes(include=["int64", "float64"]).columns
+
+    if "changed_coach" not in num_cols:
+        num_cols = list(num_cols) + ["changed_coach"]
+
+    if not use_pointbiserial:
+        corr = df[num_cols].corr()
+        corr_changed = corr[["changed_coach"]].sort_values("changed_coach", ascending=False)
+    else:
+        features = [c for c in num_cols if c != "changed_coach"]
+        corr_series = df[features].apply(lambda col: pointbiserialr(df["changed_coach"], col)[0])
+        corr_changed = corr_series.to_frame(name="changed_coach").sort_values("changed_coach", ascending=False)
+
+    csv_path = f"{prefix}corr_changed_coach_year_{year}.csv"
+    corr_changed.to_csv(csv_path)
+
+    plt.figure(figsize=(6, max(4, len(corr_changed) * 0.25)))
+    sns.heatmap(corr_changed, annot=False, cmap="coolwarm", center=0)
+    plt.title(f"Correlation with changed_coach (train < year {year})")
+    plt.tight_layout()
+    png_path = f"results/corr/{prefix}corr_changed_coach_year_{year}.png"
+    plt.savefig(png_path)
+    plt.close()
+
+    return csv_path, png_path
 
 #--------- --------- ---------
 # Get set of teams that changed coaches mid-season
@@ -29,11 +73,18 @@ def _train_model(model, year, feature_fn):
         
         train_df = pd.concat([train_df, features_df], ignore_index=True)
     
+    
+    corr_df = save_changed_coach_correlation(train_df,10)
+
     X = train_df.drop(['tmID', 'coachID', 'changed_coach'], axis=1)
     y = train_df['changed_coach']
     
     model.fit(X, y)
     return model
+
+
+
+
 
 #--------- --------- ---------
 # Test a model for a given year
