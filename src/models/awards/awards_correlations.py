@@ -1,4 +1,4 @@
-from awards_model import AwardsPersonalizedModel
+from src.models.awards.awards_model import AwardsPersonalizedModel
 import matplotlib.pyplot as plt
 import pandas as pd
 import numpy as np

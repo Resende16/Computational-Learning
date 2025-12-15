@@ -74,7 +74,7 @@ def _train_model(model, year, feature_fn):
         train_df = pd.concat([train_df, features_df], ignore_index=True)
     
     
-    corr_df = save_changed_coach_correlation(train_df,10)
+    corr_df = save_changed_coach_correlation(train_df,10, use_pointbiserial=True)
 
     X = train_df.drop(['tmID', 'coachID', 'changed_coach'], axis=1)
     y = train_df['changed_coach']
